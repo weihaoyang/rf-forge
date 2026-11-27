@@ -234,6 +234,7 @@ input:focus, select:focus {
 
 /* ---------- tools grid ---------- */
 .tools-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tools-head > .btn { width: auto; flex: none; }
 .tools-section-title { font-size: 11px; color: var(--dim); font-weight: 600; letter-spacing: .07em; margin: 6px 0 0; }
 .t-badge { font-size: 10.5px; color: var(--blue); background: var(--blue-bg); border-radius: 99px; padding: 1px 7px; margin-left: 6px; font-weight: 500; }
 .t-path { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 3px; word-break: break-all; }

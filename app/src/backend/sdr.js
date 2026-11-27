@@ -143,6 +143,8 @@ class SdrEngine {
     // spectrum: ~25 fps; radio: demod runs on every sample
     this._skip = Math.max(1, Math.round(rate / FFT_N / 25));
     this._decim = Math.max(1, Math.round(rate / AUDIO_RATE));
+    // dBFS normalization: 12-bit ADC full scale (±2048) + Hann coherent gain
+    this._dbOffset = 20 * Math.log10(2048 * FFT_N / 4);
 
     this.proc = spawn(READDEV_EXE, ['-u', 'usb:', '-b', '262144', 'cf-ad9361-lpc', 'voltage0', 'voltage1'], { windowsHide: true });
     this.proc.stdout.on('data', (b) => this._onData(b));
@@ -205,7 +207,7 @@ class SdrEngine {
         const bi = (k * 4 + j + N / 2) % N;
         p += re[bi] * re[bi] + im[bi] * im[bi];
       }
-      const db = 10 * Math.log10(p / 4 + 1e-9);
+      const db = 10 * Math.log10(p / 4 + 1e-9) - this._dbOffset;
       out[k] = db;
       if (db > maxDb) maxDb = db;
     }
@@ -213,11 +215,15 @@ class SdrEngine {
     const avg = this._specAvg;
     for (let k = 0; k < out.length; k++) avg[k] = avg[k] === 0 ? out[k] : avg[k] * 0.72 + out[k] * 0.28;
     // robust auto-scale: p10 drives the floor, p95 drives the top (slow-moving,
-    // so the trace doesn't jump); keeps a flat noise floor centered instead of
-    // squashed against the bottom edge.
-    const sorted = Array.from(avg).sort((a, b) => a - b);
-    const p10 = sorted[Math.floor(sorted.length * 0.10)];
-    const p95 = sorted[Math.floor(sorted.length * 0.95)];
+    // so the trace doesn't jump). The DC/LO-leakage region (center ±2.5%) is
+    // excluded from the percentile so one huge spur can't squash the noise.
+    const nBins = avg.length;
+    const dcLo = Math.floor(nBins * 0.475), dcHi = Math.ceil(nBins * 0.525);
+    const vals = [];
+    for (let k = 0; k < nBins; k++) if (k < dcLo || k > dcHi) vals.push(avg[k]);
+    vals.sort((a, b) => a - b);
+    const p10 = vals[Math.floor(vals.length * 0.10)];
+    const p95 = vals[Math.floor(vals.length * 0.95)];
     if (this._floorDb == null) this._floorDb = p10 - 7;
     if (this._peakDb == null) this._peakDb = p95 + 11;
     this._floorDb = this._floorDb * 0.99 + (p10 - 7) * 0.01;
@@ -233,8 +239,9 @@ class SdrEngine {
     this._outCount++;
     const now = Date.now();
     this._fps = Math.round(this._outCount / ((now - this._startedAt) / 1000));
+    const specBuf = Buffer.from(avg.map((v) => Math.max(-140, Math.min(0, v))).buffer);
     this.onFft({
-      spec: Buffer.from(avg.map((v) => Math.max(-140, Math.min(0, v))).buffer),
+      spec: specBuf,
       water,
       floor,
       peak: this._peak,
