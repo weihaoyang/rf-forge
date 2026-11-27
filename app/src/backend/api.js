@@ -7,6 +7,8 @@ const { SdrEngine } = require('./sdr');
 const toolCatalog = require('./tools');
 const envMgr = require('./env');
 const selftest = require('./selftest');
+const signalgen = require('./signalgen');
+const iqanalyze = require('./iqanalyze');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
 const { Orchestrator } = require('./orchestrator');
@@ -72,6 +74,11 @@ function register(win) {
   ipcMain.handle('sdr:rec-list', () => sdr.listRecordings());
   ipcMain.handle('sdr:replay', (_e, cfg) => sdr.replay(cfg || {}));
   ipcMain.handle('sdr:replay-stop', () => sdr.replayStop());
+
+  // ---- signal generator + offline IQ analysis ----
+  ipcMain.handle('siggen:generate', (_e, p) => signalgen.generate(p || {}));
+  ipcMain.handle('iq:list', () => iqanalyze.list());
+  ipcMain.handle('iq:analyze', (_e, p) => iqanalyze.analyze(p && p.name));
 
   // ---- RF loopback self-test (TX -> air -> RX, single process) ----
   ipcMain.handle('selftest:run', async () => {

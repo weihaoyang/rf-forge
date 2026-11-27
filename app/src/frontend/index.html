@@ -316,6 +316,54 @@
       </div>
     </div>
 
+    <!-- ============ Tool: signal generator ============ -->
+    <div id="view-siggen" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">信号发生器</div>
+            <div class="hint" style="margin:0">生成测试 IQ，自动进入「录制 / 重放」库，可直接一键发射。格式 int16 I/Q @ 2.6 MSPS。</div>
+          </div>
+          <button id="sg-run" class="btn btn-go2">生成 IQ</button>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">信号类型<select id="sg-kind">
+            <option value="cw">CW 单音</option>
+            <option value="two-tone">双音</option>
+            <option value="noise">宽带噪声</option>
+            <option value="chirp">线性扫频 (200 kHz)</option>
+            <option value="fm-ctcss">FM 语音 + CTCSS 亚音</option>
+          </select></label>
+          <label>发射频率 MHz<input id="sg-freq" type="number" step="0.001" value="433.92" /></label>
+          <label>频偏 kHz<input id="sg-offset" type="number" step="1" value="100" /></label>
+          <label>时长 s<input id="sg-sec" type="number" min="0.2" max="60" value="3" /></label>
+          <label>音调 Hz<input id="sg-tone" type="number" value="1000" /></label>
+          <label>亚音 Hz<input id="sg-ctcss" type="number" step="0.1" value="177.3" /></label>
+        </div>
+        <div id="sg-note" class="note"></div>
+      </div>
+    </div>
+
+    <!-- ============ Tool: offline IQ analysis ============ -->
+    <div id="view-iqview" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">IQ 离线分析</div>
+            <div class="hint" style="margin:0">对录制或生成的 IQ 文件做 FFT / 瀑布分析，无需占用 Pluto。</div>
+          </div>
+          <button id="iv-run" class="btn btn-go2">分析</button>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">IQ 文件<select id="iv-file"></select></label>
+        </div>
+        <div id="iv-note" class="note"></div>
+        <canvas id="iv-spec" height="260"></canvas>
+        <canvas id="iv-water" height="300"></canvas>
+        <div class="sdr-meta" id="iv-meta">—</div>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -370,5 +418,6 @@
 <script src="tools_panel.js"></script>
 <script src="env_panel.js"></script>
 <script src="selftest_panel.js"></script>
+<script src="signal_panel.js"></script>
 </body>
 </html>

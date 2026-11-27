@@ -22,6 +22,8 @@ const BUILTIN = [
   { id: 'scan', name: '频段扫描 / 告警', desc: '宽带能量扫描：2.4G 图传、433 遥控、446 对讲、ADS-B、GNSS，超阈值告警', view: 'scan' },
   { id: 'rec', name: '录制 / 重放', desc: 'IQ 录制（2.6 MSPS）与任意频点重放，支持循环与衰减调节', view: 'rec' },
   { id: 'selftest', name: '环回自检', desc: '单进程全双工闭环：1 GHz CW + 445 MHz NFM/CTCSS，验证 TX/RX/频谱/解调整条链路', view: 'selftest' },
+  { id: 'siggen', name: '信号发生器', desc: '生成 CW / 双音 / 噪声 / 扫频 / FM+亚音 IQ，一键送入重放库发射', view: 'siggen' },
+  { id: 'iqview', name: 'IQ 离线分析', desc: '对任意录制/生成的 IQ 文件做离线 FFT、瀑布图与峰值频率分析', view: 'iqview' },
 ];
 
 const CLI = [
