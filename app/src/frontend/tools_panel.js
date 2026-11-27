@@ -37,43 +37,82 @@
       b.appendChild(card);
     }
 
-    // CLI cards
+    // CLI cards, grouped: tools sharing a group collapse into one card
     const c = $('tools-cli');
     c.innerHTML = '';
+    const groups = new Map();
     for (const t of cliTools) {
+      const g = t.group || '其他';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(t);
+    }
+    for (const [group, items] of groups) {
       const card = el('div', 'tool-card');
       const left = el('div');
       const nm = el('div', 't-name');
-      nm.appendChild(document.createTextNode(t.name));
-      nm.appendChild(el('span', 't-state' + (t.installed ? ' ok' : ''), t.installed ? '  已安装' : '  未安装'));
-      nm.appendChild(el('span', 't-badge', '  ' + t.group));
+      const multi = items.length > 1;
+      nm.appendChild(document.createTextNode(multi ? group + ' 工具组' : items[0].name));
+      const inst = items.filter((x) => x.installed).length;
+      nm.appendChild(el('span', 't-state' + (inst === items.length ? ' ok' : ''), inst === items.length ? '  已安装' : `  ${inst}/${items.length} 已安装`));
+      if (multi) nm.appendChild(el('span', 't-badge', `  ${items.length} 个工具`));
+      else nm.appendChild(el('span', 't-badge', '  ' + group));
       left.appendChild(nm);
-      left.appendChild(el('div', 't-desc', t.desc));
-      if (t.installed && t.path) left.appendChild(el('div', 't-path', t.path));
+      left.appendChild(el('div', 't-desc', multi ? items.map((x) => x.name).join(' · ') : items[0].desc));
+      if (!multi && items[0].installed && items[0].path) left.appendChild(el('div', 't-path', items[0].path));
       const act = el('div', 't-actions');
-      if (t.installed) {
+
+      if (multi) {
+        const sel = document.createElement('select');
+        sel.className = 't-sel';
+        for (const t of items) {
+          const o = document.createElement('option');
+          o.value = t.id;
+          o.textContent = t.name + (t.installed ? '' : '（未安装）');
+          o.disabled = !t.installed;
+          sel.appendChild(o);
+        }
+        const firstInst = items.find((x) => x.installed);
+        if (firstInst) sel.value = firstInst.id;
+        act.appendChild(sel);
         const r = el('button', 'btn btn-xs', '运行');
-        r.onclick = () => openRunner(t);
+        r.disabled = !firstInst;
+        r.onclick = () => {
+          const t = items.find((x) => x.id === sel.value);
+          if (t && t.installed) openRunner(t);
+        };
         act.appendChild(r);
-        if (t.id === 'gnuradio') {
-          const f = el('button', 'btn btn-xs', '选择流图');
-          f.onclick = async () => {
-            const p = await F.invoke('dialog:open', { filters: [{ name: 'GNU Radio', extensions: ['py', 'grc'] }] });
-            if (!p) return;
-            openRunner(t);
-            $('run-args').value = `"${p}"`;
-          };
-          act.appendChild(f);
+        if (inst < items.length) {
+          const g = el('button', 'btn btn-xs', '获取');
+          const miss = items.find((x) => !x.installed && x.url);
+          g.onclick = () => miss && F.invoke('shell:open', miss.url);
+          act.appendChild(g);
         }
-        if (t.launchPath) {
-          const o = el('button', 'btn btn-xs', '直接打开');
-          o.onclick = () => F.invoke('shell:launch', t.launchPath);
-          act.appendChild(o);
+      } else {
+        const t = items[0];
+        if (t.installed) {
+          const r = el('button', 'btn btn-xs', '运行');
+          r.onclick = () => openRunner(t);
+          act.appendChild(r);
+          if (t.id === 'gnuradio') {
+            const f = el('button', 'btn btn-xs', '选择流图');
+            f.onclick = async () => {
+              const p = await F.invoke('dialog:open', { filters: [{ name: 'GNU Radio', extensions: ['py', 'grc'] }] });
+              if (!p) return;
+              openRunner(t);
+              $('run-args').value = `"${p}"`;
+            };
+            act.appendChild(f);
+          }
+          if (t.launchPath) {
+            const o = el('button', 'btn btn-xs', '直接打开');
+            o.onclick = () => F.invoke('shell:launch', t.launchPath);
+            act.appendChild(o);
+          }
+        } else if (t.url) {
+          const g = el('button', 'btn btn-xs', '获取');
+          g.onclick = () => F.invoke('shell:open', t.url);
+          act.appendChild(g);
         }
-      } else if (t.url) {
-        const g = el('button', 'btn btn-xs', '获取');
-        g.onclick = () => F.invoke('shell:open', t.url);
-        act.appendChild(g);
       }
       card.appendChild(left); card.appendChild(act);
       c.appendChild(card);

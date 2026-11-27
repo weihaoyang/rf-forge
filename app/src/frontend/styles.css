@@ -282,8 +282,9 @@ input:focus, select:focus {
 }
 .tool-card .t-name { font-size: 13px; font-weight: 600; color: var(--txt); }
 .tool-card .t-desc { font-size: 11.5px; color: var(--dim); margin-top: 3px; line-height: 1.45; }
-.tool-card .t-actions { display: flex; gap: 6px; flex: none; }
+.tool-card .t-actions { display: flex; gap: 6px; flex: none; align-items: center; }
 .tool-card .t-actions .btn { white-space: nowrap; }
+.tool-card .t-actions .t-sel { width: auto; min-width: 120px; max-width: 170px; padding: 4px 6px; font-size: 11.5px; }
 .t-state { font-size: 11.5px; color: var(--muted); font-weight: 400; }
 .t-state.ok { color: var(--accent-ink); }
 
