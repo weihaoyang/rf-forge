@@ -255,6 +255,14 @@ input:focus, select:focus {
 .tools-section-title { font-size: 11px; color: var(--dim); font-weight: 600; letter-spacing: .07em; margin: 6px 0 0; }
 .t-badge { font-size: 10.5px; color: var(--blue); background: var(--blue-bg); border-radius: 99px; padding: 1px 7px; margin-left: 6px; font-weight: 500; }
 .t-path { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 3px; word-break: break-all; }
+.env-card {
+  display: flex; flex-direction: column; gap: 9px;
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface);
+}
+.env-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pbar { height: 6px; background: #eef0f3; border-radius: 99px; overflow: hidden; }
+.pbar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width .2s; }
+.env-phase { font-size: 11px; color: var(--dim); font-family: var(--mono); }
 .runner-head { display: flex; align-items: flex-start; gap: 14px; }
 .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .preset-row:empty { display: none; }

@@ -55,9 +55,19 @@
         const r = el('button', 'btn btn-xs', '运行');
         r.onclick = () => openRunner(t);
         act.appendChild(r);
-        if (t.exe && t.exe.length) {
+        if (t.id === 'gnuradio') {
+          const f = el('button', 'btn btn-xs', '选择流图');
+          f.onclick = async () => {
+            const p = await F.invoke('dialog:open', { filters: [{ name: 'GNU Radio', extensions: ['py', 'grc'] }] });
+            if (!p) return;
+            openRunner(t);
+            $('run-args').value = `"${p}"`;
+          };
+          act.appendChild(f);
+        }
+        if (t.launchPath) {
           const o = el('button', 'btn btn-xs', '直接打开');
-          o.onclick = () => F.invoke('shell:launch', t.path);
+          o.onclick = () => F.invoke('shell:launch', t.launchPath);
           act.appendChild(o);
         }
       } else if (t.url) {
@@ -113,6 +123,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     loadCatalog();
     $('tools-refresh').onclick = loadCatalog;
+    window.addEventListener('env:changed', loadCatalog);
     $('run-back').onclick = () => Shell.switchView('tools');
     $('run-start').onclick = async () => {
       if (!current) return;

@@ -4,6 +4,7 @@
 const { spawn, execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const envMgr = require('./env');
 
 const SEARCH_DIRS = [
   'F:\\gps\\tools\\hackrf',
@@ -61,14 +62,18 @@ const CLI = [
   // ---- GNU Radio ----
   {
     id: 'gnuradio', group: 'GNU Radio', name: 'GNU Radio', exe: ['gnuradio-companion.exe', 'gnuradio-companion'],
-    pyModule: 'gnuradio',
+    pyModule: 'gnuradio', gui: true, launchExe: 'gnuradio-companion.exe',
     desc: '流图框架：数千个现成流图与 OOT 模块（FM/ADS-B/AIS/寻呼/GNSS/雷达…）',
     url: 'https://github.com/radioconda/radioconda-installer/releases',
-    presets: [],
+    presets: [
+      { name: '检查版本', args: '-c "from gnuradio import gr; print(gr.version())"' },
+      { name: '检查 Pluto', args: '-c "import SoapySDR; print(SoapySDR.Device.enumerate(\'driver=plutosdr\'))"' },
+    ],
   },
   // ---- decoders ----
   {
     id: 'satdump', group: '卫星', name: 'SatDump', exe: ['satdump.exe', 'satdump'],
+    gui: true, launchExe: 'satdump-ui.exe',
     desc: '气象卫星解码：NOAA APT、Meteor LRPT、HRPT 等（原生支持 PlutoSDR）',
     url: 'https://github.com/SatDump/SatDump/releases',
     presets: [],
@@ -93,6 +98,7 @@ const CLI = [
   },
   {
     id: 'sdrangel', group: '综合', name: 'SDRangel', exe: ['sdrangel.exe', 'SDRangel.exe'],
+    gui: true,
     desc: '综合 SDR 工作台：频谱、模拟/数字解调、ADS-B/AIS/APRS 等',
     url: 'https://github.com/f4exb/sdrangel/releases',
     presets: [],
@@ -117,21 +123,48 @@ function findExe(names) {
   return null;
 }
 
-function hasPyModule(mod) {
+function hasPyModule(mod, pythonExe) {
   try {
-    execSync(`python -c "import ${mod}"`, { stdio: 'ignore', timeout: 6000, windowsHide: true });
+    const exe = pythonExe || 'python';
+    const env = pythonExe ? envMgr.runtimeEnv() : process.env;
+    execSync(`"${exe}" -c "import ${mod}"`, { stdio: 'ignore', timeout: 10000, windowsHide: true, env });
     return true;
   } catch { return false; }
 }
 
+// split arguments honoring single/double quotes (flowgraph paths, -c "..." )
+function splitArgs(s) {
+  const out = [];
+  const re = /"([^"]*)"|'([^']*)'|(\S+)/g;
+  let m;
+  while ((m = re.exec(String(s || '')))) out.push(m[1] != null ? m[1] : m[2] != null ? m[2] : m[3]);
+  return out;
+}
+
+// catalog ids differ from env component ids for a few tools
+const VENDOR_ID = {
+  aiscatcher: 'ais-catcher',
+  multimon: 'multimon-ng',
+  gnuradio: 'gnuradio-runtime',
+  pocketsdr: 'gnuradio-runtime',
+};
+
 function detect() {
+  const vid = (id) => VENDOR_ID[id] || id;
   return CLI.map((t) => {
-    let p = findExe(t.exe);
+    // bundled vendor tree wins over PATH (portable, self-contained install)
+    let p = envMgr.findVendorExe(vid(t.id), t.exe) || findExe(t.exe);
     let installed = !!p;
-    if (!installed && t.pyModule) {
-      if (hasPyModule(t.pyModule)) { installed = true; p = 'python -m ' + t.pyModule; }
+    let launchPath = null;
+    if (t.gui && t.launchExe) {
+      launchPath = envMgr.findVendorExe(vid(t.id), [t.launchExe]) || findExe([t.launchExe]);
     }
-    return { ...t, path: p, installed };
+    if (!installed && t.pyModule) {
+      const vpy = envMgr.vendorPython();
+      if (vpy && hasPyModule(t.pyModule, vpy)) { installed = true; p = vpy; }
+      else if (hasPyModule(t.pyModule)) { installed = true; p = 'python -m ' + t.pyModule; }
+    }
+    return { ...t, path: p, installed, launchPath };
   });
 }
 
@@ -143,13 +176,16 @@ function run(id, args, send) {
   const det = detect().find((x) => x.id === id);
   if (!det || !det.installed) return { ok: false, error: `${t.name} 未安装` };
   stop(id);
-  const cmd = det.path.startsWith('python') ? 'python' : det.path;
-  const argv = det.path.startsWith('python')
-    ? ['-m', t.pyModule, ...String(args || '').split(/\s+/).filter(Boolean)]
-    : String(args || '').split(/\s+/).filter(Boolean);
+  const asMod = det.path === 'python -m ' + t.pyModule;
+  const cmd = asMod ? 'python' : det.path;
+  const argv = asMod
+    ? ['-m', t.pyModule, ...splitArgs(args)]
+    : splitArgs(args);
   let child;
   try {
-    child = spawn(cmd, argv, { windowsHide: true, cwd: process.cwd() });
+    // bundled runtime needs its DLL dirs on PATH (GNU Radio / Soapy / Pluto)
+    const env = det.path && /vendor[\\/]runtime/i.test(det.path) ? envMgr.runtimeEnv() : process.env;
+    child = spawn(cmd, argv, { windowsHide: true, cwd: process.cwd(), env });
   } catch (e) { return { ok: false, error: e.message }; }
   running.set(id, child);
   const emit = (data) => send('tools:out', { id, data: String(data) });

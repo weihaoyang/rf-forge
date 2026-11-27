@@ -15,6 +15,9 @@ app/npm_install.done
 # runtime cache: IQ dumps, ephemeris, screenshots, dev CDP scripts
 app/cache/
 
+# bundled runtime / downloaded components (multi-GB, installed at runtime)
+app/vendor/
+
 # large binaries / scratch
 *.bin
 *.iq

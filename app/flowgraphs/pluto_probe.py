@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+# pluto_probe.py - PlutoSDR RX through gr-soapy (headless).
+#   usage: pluto_probe.py [freq_hz] [rate_sps] [gain_db]
+# Captures ~0.5 s, prints sample count, peak and median level (dBFS).
+import sys
+import time
+import numpy as np
+from gnuradio import gr, blocks
+from gnuradio import soapy
+
+freq = float(sys.argv[1]) if len(sys.argv) > 1 else 100e6
+rate = float(sys.argv[2]) if len(sys.argv) > 2 else 2.4e6
+gain = float(sys.argv[3]) if len(sys.argv) > 3 else 40.0
+
+DEV = 'driver=plutosdr,uri=usb:'
+
+
+class probe(gr.top_block):
+    def __init__(self):
+        gr.top_block.__init__(self)
+        self.src = soapy.source(DEV, 'fc32', 1, '', freq, rate, '', [''])
+        try:
+            self.src.set_gain(0, 'RF', gain)
+        except Exception as e:  # gain key name varies by module version
+            print('[warn] set_gain:', e, flush=True)
+        self.snk = blocks.vector_sink_c()
+        self.connect(self.src, self.snk)
+
+
+def main():
+    tb = probe()
+    tb.start()
+    time.sleep(0.5)
+    tb.stop()
+    tb.wait()
+    data = np.array(tb.snk.data(), dtype=np.complex64)
+    if data.size < 4096:
+        print(f'no samples (got {data.size}) - is the Pluto free?', flush=True)
+        return 1
+    n = min(65536, data.size)
+    w = np.hanning(n).astype(np.float32)
+    spec = np.abs(np.fft.fftshift(np.fft.fft(data[:n] * w)))
+    db = 20 * np.log10(spec / (2048.0 * n / 4.0) + 1e-12)
+    print(f'freq={freq/1e6:.3f} MHz rate={rate/1e6:.2f} MSPS gain={gain:.0f} dB', flush=True)
+    print(f'samples={data.size} peak={db.max():.1f} dBFS median={np.median(db):.1f} dBFS', flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

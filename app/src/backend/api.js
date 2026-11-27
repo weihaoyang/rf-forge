@@ -5,6 +5,7 @@ const path = require('path');
 const devices = require('./devices');
 const { SdrEngine } = require('./sdr');
 const toolCatalog = require('./tools');
+const envMgr = require('./env');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
 const { Orchestrator } = require('./orchestrator');
@@ -14,6 +15,7 @@ const { nmea: nmeaGen } = (() => { try { return { nmea: require('./nmea') }; } c
 let winRef = null;
 const send = (channel, payload) => { if (winRef && !winRef.isDestroyed()) winRef.send(channel, payload); };
 const log = (line) => send('log', { line, at: Date.now() });
+envMgr.setProgress((p) => send('env:progress', p));
 
 const orch = new Orchestrator({ log, emit: (ev, data) => send('forge-event', { ev, data, at: Date.now() }) });
 const victim = new VictimMonitor({
@@ -69,6 +71,19 @@ function register(win) {
   ipcMain.handle('sdr:rec-list', () => sdr.listRecordings());
   ipcMain.handle('sdr:replay', (_e, cfg) => sdr.replay(cfg || {}));
   ipcMain.handle('sdr:replay-stop', () => sdr.replayStop());
+
+  // ---- built-in environment manager (portable runtime + decoders) ----
+  ipcMain.handle('env:list', () => envMgr.detect());
+  ipcMain.handle('env:install', (_e, p) => envMgr.startInstall(p && p.id));
+  ipcMain.handle('env:remove', async (_e, p) => envMgr.remove(p && p.id));
+  ipcMain.handle('dialog:open', async (_e, p) => {
+    const { dialog } = require('electron');
+    const r = await dialog.showOpenDialog(winRef, {
+      properties: ['openFile'],
+      filters: (p && p.filters) || [{ name: '所有文件', extensions: ['*'] }],
+    });
+    return r.canceled ? null : r.filePaths[0];
+  });
 
   // ---- flat tool catalog (built-in + local CLI / open-source suite) ----
   ipcMain.handle('tools:catalog', () => ({ builtin: toolCatalog.BUILTIN, cli: toolCatalog.detect() }));

@@ -29,6 +29,7 @@
     <button data-tool="radio" title="收音机 / 对讲机"><i>♪</i><span>收音机</span></button>
     <button data-tool="scan" title="频段扫描 / 告警"><i>〰</i><span>扫描</span></button>
     <button data-tool="rec" title="录制 / 重放"><i>●</i><span>录制</span></button>
+    <button data-tool="env" title="内置环境 / 组件"><i>⚙</i><span>环境</span></button>
   </nav>
 
   <div id="views">
@@ -46,6 +47,20 @@
         <div id="tools-builtin" class="tools-grid"></div>
         <div class="tools-section-title">本机 CLI 工具 / 开源套件</div>
         <div id="tools-cli" class="tools-grid"></div>
+      </div>
+    </div>
+
+    <!-- ============ Built-in environment ============ -->
+    <div id="view-env" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">内置环境</div>
+            <div class="hint" style="margin:0">组件下载后解压到 app\vendor，应用内直接调用（无需配置系统环境）；GNU Radio 仅以独立进程运行。</div>
+          </div>
+          <button id="env-refresh" class="btn btn-sm">刷新</button>
+        </div>
+        <div id="env-list" class="tools-grid"></div>
       </div>
     </div>
 
@@ -322,5 +337,6 @@
 <script src="shell.js"></script>
 <script src="sdr_panel.js"></script>
 <script src="tools_panel.js"></script>
+<script src="env_panel.js"></script>
 </body>
 </html>

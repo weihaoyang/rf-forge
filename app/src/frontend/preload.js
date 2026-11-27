@@ -23,4 +23,5 @@ contextBridge.exposeInMainWorld('forge', {
   onSdrCtcss: (fn) => on('sdr:ctcss', fn),
   onSdrRecord: (fn) => on('sdr:record', fn),
   onSdrError: (fn) => on('sdr:error', fn),
+  onEnvProgress: (fn) => on('env:progress', fn),
 });
