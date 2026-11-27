@@ -26,7 +26,7 @@ class probe(gr.top_block):
             self.src.set_frequency(0, freq)
         except TypeError:
             self.src = soapy.source(DEV, 'fc32', 1, '', freq, rate, '', [''])
-        for key in ('RF', 'LNA'):
+        for key in ('PGA', 'RF', 'LNA'):
             try:
                 self.src.set_gain(0, key, gain)
                 break

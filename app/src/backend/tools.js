@@ -83,7 +83,10 @@ const CLI = [
     id: 'aiscatcher', group: 'AIS', name: 'AIS-catcher', exe: ['AIS-catcher.exe', 'AIS-catcher', 'aiscatcher.exe'],
     desc: '船舶 AIS 接收 161.975/162.025 MHz，支持 SoapySDR/Pluto，可输出 Web 地图',
     url: 'https://github.com/jvde-github/AIS-catcher/releases',
-    presets: [],
+    presets: [
+      { name: '列出 SDR 设备', args: '-l' },
+      { name: 'AIS 实时（默认设备 48 kHz）', args: '-s 48000' },
+    ],
   },
   {
     id: 'readsb', group: 'ADS-B', name: 'readsb / dump1090', exe: ['readsb.exe', 'readsb', 'dump1090.exe', 'dump1090'],
@@ -95,7 +98,10 @@ const CLI = [
     id: 'multimon', group: '解调', name: 'multimon-ng', exe: ['multimon-ng.exe', 'multimon-ng'],
     desc: 'POCSAG/FLEX 寻呼、AIS、EAS 等数字解调（需音频源）',
     url: 'https://github.com/EliasOenal/multimon-ng/releases',
-    presets: [],
+    presets: [
+      { name: 'POCSAG 寻呼解码', args: '-t wav -c -a POCSAG512 -a POCSAG1200 -a POCSAG2400 "F:/gps/app/cache/fm_record.wav"' },
+      { name: 'DTMF 解码', args: '-t wav -c -a DTMF "F:/gps/app/cache/fm_record.wav"' },
+    ],
   },
   {
     id: 'sdrangel', group: '综合', name: 'SDRangel', exe: ['sdrangel.exe', 'SDRangel.exe'],
@@ -177,6 +183,8 @@ function detect() {
           ...(t.presets || []),
           { name: '示例流图（自检）', args: `"${path.join(fg, 'test_hello.py')}"` },
           { name: 'Pluto 频谱探测', args: `"${path.join(fg, 'pluto_probe.py')}" 1090e6 2.4e6 40` },
+          { name: 'ADS-B 1090 解码', args: `"${path.join(fg, 'adsb_receive.py')}" 30` },
+          { name: 'FM 录音 (WAV)', args: `"${path.join(fg, 'fm_record.py')}" "F:/gps/app/cache/fm_record.wav" 97400000 20` },
         ],
       };
     }

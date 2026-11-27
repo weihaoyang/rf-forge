@@ -263,6 +263,14 @@ input:focus, select:focus {
 .pbar { height: 6px; background: #eef0f3; border-radius: 99px; overflow: hidden; }
 .pbar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width .2s; }
 .env-phase { font-size: 11px; color: var(--dim); font-family: var(--mono); }
+.quick-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick-fn {
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  padding: 7px 13px; cursor: pointer; color: var(--txt-2); font-family: var(--sans); font-size: 12.5px;
+  display: inline-flex; align-items: center; gap: 6px; transition: background .12s, border-color .12s;
+}
+.quick-fn:hover { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent-ink); }
+.quick-fn i { font-style: normal; color: var(--accent-ink); font-size: 13px; }
 .st-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
 .st-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: var(--surface); }
 .st-card .t-name { margin-bottom: 8px; }

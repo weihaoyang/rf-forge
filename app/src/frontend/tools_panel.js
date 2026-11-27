@@ -13,6 +13,49 @@
     return d;
   }
 
+  // ---------------- quick functions ----------------
+  const QUICK = [
+    { name: 'ADS-B 解码', icon: '✈', tool: 'gnuradio', preset: 'ADS-B 1090 解码' },
+    { name: 'FM 录音', icon: '♪', tool: 'gnuradio', preset: 'FM 录音 (WAV)' },
+    { name: '频谱采集', icon: '▥', tool: 'gnuradio', preset: 'Pluto 频谱探测' },
+    { name: '寻呼解码', icon: '✉', tool: 'multimon', preset: 'POCSAG 寻呼解码' },
+    { name: 'AIS 设备扫描', icon: '⚓', tool: 'aiscatcher', preset: '列出 SDR 设备' },
+    { name: '环回自检', icon: '⟳', builtin: 'selftest' },
+  ];
+
+  function renderQuick() {
+    const box = $('quick-funcs');
+    if (!box) return;
+    box.innerHTML = '';
+    for (const q of QUICK) {
+      const b = el('button', 'quick-fn');
+      b.appendChild(el('i', '', q.icon));
+      b.appendChild(document.createTextNode(q.name));
+      b.onclick = () => {
+        if (q.builtin === 'selftest') {
+          Shell.switchView('selftest');
+          const r = $('st-run');
+          if (r) setTimeout(() => r.click(), 150);
+        } else {
+          window.dispatchEvent(new CustomEvent('tool:quick', { detail: q }));
+        }
+      };
+      box.appendChild(b);
+    }
+  }
+
+  window.addEventListener('tool:quick', (e) => {
+    const { tool, preset } = e.detail;
+    const t = cliTools.find((x) => x.id === tool && x.installed);
+    if (!t) return;
+    openRunner(t);
+    setTimeout(() => {
+      const b = [...document.querySelectorAll('#run-presets button')].find((x) => x.textContent.includes(preset));
+      if (b) b.click();
+      $('run-start').click();
+    }, 250);
+  });
+
   // ---------------- catalog ----------------
   async function loadCatalog() {
     let cat = { builtin: [], cli: [] };
@@ -160,6 +203,7 @@
 
   // ---------------- wiring ----------------
   document.addEventListener('DOMContentLoaded', () => {
+    renderQuick();
     loadCatalog();
     $('tools-refresh').onclick = loadCatalog;
     window.addEventListener('env:changed', loadCatalog);
