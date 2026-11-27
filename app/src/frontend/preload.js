@@ -19,4 +19,8 @@ contextBridge.exposeInMainWorld('forge', {
   onSdrAudio: (fn) => on('sdr:audio', fn),
   onToolsOut: (fn) => on('tools:out', fn),
   onToolsExit: (fn) => on('tools:exit', fn),
+  onSdrScan: (fn) => on('sdr:scan', fn),
+  onSdrCtcss: (fn) => on('sdr:ctcss', fn),
+  onSdrRecord: (fn) => on('sdr:record', fn),
+  onSdrError: (fn) => on('sdr:error', fn),
 });

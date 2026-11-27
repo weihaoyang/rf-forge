@@ -17,7 +17,9 @@ const SEARCH_DIRS = [
 const BUILTIN = [
   { id: 'gps', name: 'GNSS 欺骗', desc: 'PlutoSDR GPS L1 信号生成与发射，地图选点/轨迹规划，受害接收机实时验证', view: 'gps' },
   { id: 'spec', name: '频谱分析 / 瀑布', desc: 'PlutoSDR 实时频谱与瀑布图，预设 GNSS / 2.4G / ADS-B / AIS 等频段', view: 'spec' },
-  { id: 'radio', name: '收音机', desc: 'FM / AM 解调收听（iio 原生链路，纯被动接收）', view: 'radio' },
+  { id: 'radio', name: '收音机 / 对讲机', desc: 'FM / NFM / AM 解调收听，NFM 自动识别 CTCSS 亚音（iio 原生链路，纯被动）', view: 'radio' },
+  { id: 'scan', name: '频段扫描 / 告警', desc: '宽带能量扫描：2.4G 图传、433 遥控、446 对讲、ADS-B、GNSS，超阈值告警', view: 'scan' },
+  { id: 'rec', name: '录制 / 重放', desc: 'IQ 录制（2.6 MSPS）与任意频点重放，支持循环与衰减调节', view: 'rec' },
 ];
 
 const CLI = [

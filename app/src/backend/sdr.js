@@ -74,11 +74,27 @@ function makeFft(n) {
   };
 }
 
+const CTCSS_TONES = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5, 94.8, 97.4,
+  100.0, 103.5, 107.2, 110.9, 114.8, 118.8, 123.0, 127.3, 131.8, 136.5, 141.3, 146.2, 151.4,
+  156.7, 159.8, 162.2, 165.5, 167.9, 171.3, 173.8, 177.3, 179.9, 183.5, 186.2, 189.9, 192.8,
+  196.6, 199.5, 203.5, 206.5, 210.7, 218.1, 225.7, 229.1, 233.6, 241.8, 250.3, 254.1];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 class SdrEngine {
-  constructor({ onFft = () => {}, onAudio = () => {}, onLog = () => {} } = {}) {
+  constructor({ onFft = () => {}, onAudio = () => {}, onLog = () => {}, onScan = () => {}, onCtcss = () => {}, onRecord = () => {}, onError = () => {} } = {}) {
     this.onFft = onFft;
     this.onAudio = onAudio;
     this.onLog = onLog;
+    this.onScan = onScan;
+    this.onCtcss = onCtcss;
+    this.onRecord = onRecord;
+    this.onError = onError;
+    this._scan = null;
+    this._ctcssRing = new Float32Array(24000);
+    this._ctcssPos = 0;
+    this._ctcssNext = 0;
+    this._rec = null;
     this.proc = null;
     this.cfg = null;
     this._acc = Buffer.alloc(0);
@@ -99,9 +115,15 @@ class SdrEngine {
   }
 
   status() {
-    return this.proc
-      ? { running: true, cfg: this.cfg, audioRate: AUDIO_RATE, fps: this._fps || 0 }
-      : { running: false };
+    return {
+      running: !!this.proc,
+      cfg: this.proc ? this.cfg : null,
+      audioRate: AUDIO_RATE,
+      fps: this._fps || 0,
+      tx: !!this._tx,
+      rec: !!this._rec,
+      scan: !!this._scan,
+    };
   }
 
   async open(cfg = {}) {
@@ -109,7 +131,7 @@ class SdrEngine {
     const freq = Number(cfg.freq) || 100e6;
     const rate = Number(cfg.rate) || 2.4e6;
     const gain = Number.isFinite(Number(cfg.gain)) ? Number(cfg.gain) : 40;
-    const mode = cfg.mode === 'fm' || cfg.mode === 'am' ? cfg.mode : 'spec';
+    const mode = ['fm', 'nfm', 'am', 'scan'].includes(cfg.mode) ? cfg.mode : 'spec';
     if (freq < 70e6 || freq > 3800e6) {
       return { ok: false, error: `频率 ${(freq / 1e6).toFixed(3)} MHz 超出 PlutoSDR 范围（70–3800 MHz）` };
     }
@@ -137,6 +159,7 @@ class SdrEngine {
     this._audioGain = 1;
     this._envMean = 0;
     this._deemph = 0;
+    this._nfmLP = 0;
     this._outCount = 0;
     this._startedAt = Date.now();
     this._fps = 0;
@@ -147,6 +170,16 @@ class SdrEngine {
     this._dbOffset = 20 * Math.log10(2048 * FFT_N / 4);
 
     this.proc = spawn(READDEV_EXE, ['-u', 'usb:', '-b', '262144', 'cf-ad9361-lpc', 'voltage0', 'voltage1'], { windowsHide: true });
+    this._dataSeen = false;
+    clearTimeout(this._openWatch);
+    this._openWatch = setTimeout(() => {
+      if (!this._dataSeen && this.proc) {
+        this.onLog('[sdr] RX 无数据：Pluto 接收通道被占用或发射后未复位（需重新插拔 USB）');
+        this.onError('接收无数据 — Pluto 可能刚发射过，请重新插拔 USB 后重试');
+        try { this.proc.kill(); } catch {}
+        this.proc = null;
+      }
+    }, 3000);
     this.proc.stdout.on('data', (b) => this._onData(b));
     this.proc.stderr.on('data', (b) => {
       const s = b.toString();
@@ -163,8 +196,10 @@ class SdrEngine {
 
   close() {
     return new Promise((resolve) => {
+      if (this._rec) this.recordStop();
       const p = this.proc;
       this.proc = null;
+      clearTimeout(this._openWatch);
       this._acc = Buffer.alloc(0);
       if (!p) return resolve({ ok: true });
       try { p.kill(); } catch {}
@@ -173,13 +208,14 @@ class SdrEngine {
   }
 
   _onData(chunk) {
+    if (!this._dataSeen) { this._dataSeen = true; clearTimeout(this._openWatch); }
     this._acc = this._acc.length ? Buffer.concat([this._acc, chunk]) : chunk;
     const frameBytes = FFT_N * 4;
     while (this._acc.length >= frameBytes) {
       const frame = this._acc.subarray(0, frameBytes);
       this._acc = this._acc.subarray(frameBytes);
       this._frame++;
-      if (this.cfg.mode === 'spec') this._spectrumFrame(frame);
+      if (this.cfg.mode === 'spec' || this.cfg.mode === 'scan') this._spectrumFrame(frame);
       else this._radioFrame(frame);
     }
     if (this._acc.length > frameBytes * 8) this._acc = this._acc.subarray(this._acc.length - frameBytes);
@@ -210,6 +246,15 @@ class SdrEngine {
       const db = 10 * Math.log10(p / 4 + 1e-9) - this._dbOffset;
       out[k] = db;
       if (db > maxDb) maxDb = db;
+    }
+    // band scan: keep the per-bin max over the current dwell, no emit
+    if (this.cfg.mode === 'scan') {
+      const sc = this._scan;
+      if (sc) {
+        for (let k = 0; k < out.length; k++) if (out[k] > sc.acc[k]) sc.acc[k] = out[k];
+        sc.n++;
+      }
+      return;
     }
     // exponential average
     const avg = this._specAvg;
@@ -255,8 +300,12 @@ class SdrEngine {
   _radioFrame(frame) {
     const N = FFT_N;
     const rate = this.cfg.rate;
-    const fm = this.cfg.mode === 'fm';
+    const mode = this.cfg.mode;
+    const fm = mode === 'fm' || mode === 'nfm';
+    const nfm = mode === 'nfm';
     const decim = this._decim;
+    // NFM: ±5 kHz deviation; WBFM: ±75 kHz
+    const devScale = nfm ? (rate / (2 * Math.PI * 5000)) : 2.4;
     for (let i = 0; i < N; i++) {
       const I = frame.readInt16LE(i * 4);
       const Q = frame.readInt16LE(i * 4 + 2);
@@ -267,7 +316,7 @@ class SdrEngine {
         this._prevPhase = ph;
         if (d > Math.PI) d -= 2 * Math.PI;
         else if (d < -Math.PI) d += 2 * Math.PI;
-        s = d * 2.4; // rad/sample -> audio (broadcast FM dev ~75 kHz)
+        s = d * devScale;
       } else {
         s = Math.sqrt(I * I + Q * Q) / 2048;
       }
@@ -277,9 +326,22 @@ class SdrEngine {
         let x = this._fmAcc / decim;
         this._fmAcc = 0; this._fmN = 0;
         if (fm) {
-          // 50 us de-emphasis
-          this._deemph += (x - this._deemph) * 0.34;
-          x = this._deemph;
+          // CTCSS: feed the pre-filter discriminator output into the ring
+          if (nfm) {
+            this._ctcssRing[this._ctcssPos] = x;
+            this._ctcssPos = (this._ctcssPos + 1) % this._ctcssRing.length;
+          }
+          if (nfm) {
+            // mild de-emphasis + 3 kHz one-pole low-pass for voice
+            this._deemph += (x - this._deemph) * 0.30;
+            x = this._deemph;
+            this._nfmLP += (x - this._nfmLP) * 0.28;
+            x = this._nfmLP;
+          } else {
+            // 50 us de-emphasis
+            this._deemph += (x - this._deemph) * 0.34;
+            x = this._deemph;
+          }
         } else {
           // DC block + AGC
           this._envMean += (x - this._envMean) * 0.0008;
@@ -290,6 +352,11 @@ class SdrEngine {
         this._audio.push(x);
         this._outCount++;
       }
+    }
+    // CTCSS detection twice a second (Goertzel over the last ~0.4 s)
+    if (nfm && Date.now() >= this._ctcssNext) {
+      this._ctcssNext = Date.now() + 600;
+      this._detectCtcss();
     }
     // slow audio AGC (removes residual level drift)
     if (this._frame % 50 === 0 && this._audio.length) {
@@ -306,6 +373,174 @@ class SdrEngine {
       this.onAudio(Buffer.from(chunk.buffer));
       this._outCount++;
     }
+  }
+
+  // ---------- CTCSS (sub-audible tone) detection ----------
+  _detectCtcss() {
+    const buf = this._ctcssRing;
+    const N = buf.length; // 0.5 s @ 48 kHz
+    let mean = 0;
+    for (let i = 0; i < N; i++) mean += buf[i];
+    mean /= N;
+    const power = new Float64Array(CTCSS_TONES.length);
+    for (let t = 0; t < CTCSS_TONES.length; t++) {
+      const w = 2 * Math.PI * CTCSS_TONES[t] / AUDIO_RATE;
+      const cw = Math.cos(w);
+      let s1 = 0, s2 = 0;
+      for (let i = 0; i < N; i++) {
+        const s0 = (buf[i] - mean) + 2 * cw * s1 - s2;
+        s2 = s1; s1 = s0;
+      }
+      power[t] = s1 * s1 + s2 * s2 - 2 * cw * s1 * s2;
+    }
+    let maxI = 0;
+    for (let t = 1; t < power.length; t++) if (power[t] > power[maxI]) maxI = t;
+    const sorted = Array.from(power).sort((a, b) => a - b);
+    const med = (sorted[sorted.length >> 1] || 0) + 1e-12;
+    if (power[maxI] > med * 6 && power[maxI] > 1e-2) {
+      this.onCtcss({ tone: CTCSS_TONES[maxI], ratio: +(power[maxI] / med).toFixed(1) });
+    } else {
+      this.onCtcss({ tone: null });
+    }
+  }
+
+  // ---------- band scan ----------
+  async startScan(cfg = {}) {
+    if (this._scan) return { ok: false, error: '扫描进行中' };
+    await this.close();
+    const start = Math.round(Number(cfg.start) || 2400e6);
+    const stop = Math.round(Number(cfg.stop) || 2500e6);
+    const step = Math.max(1e5, Math.round(Number(cfg.step) || 5e6));
+    const rate = Number(cfg.rate) || 2.4e6;
+    const gain = Number.isFinite(Number(cfg.gain)) ? Number(cfg.gain) : 40;
+    const dwell = Math.max(60, Math.min(1000, Number(cfg.dwell) || 140));
+    const threshold = Number(cfg.threshold) || -60;
+    if (stop <= start) return { ok: false, error: '终止频率必须大于起始频率' };
+    this._scan = { acc: new Float32Array(FFT_N / 4).fill(-200), n: 0, start, stop, step, dwell, threshold, results: [], active: true };
+    const r = await this.open({ freq: start, rate, gain, mode: 'scan' });
+    if (!r.ok) { this._scan = null; return r; }
+    this.onLog(`[sdr] 频段扫描 ${(start / 1e6).toFixed(1)}–${(stop / 1e6).toFixed(1)} MHz, 步进 ${(step / 1e6).toFixed(2)} MHz`);
+    this._scanLoop();
+    return { ok: true, start, stop, step, dwell };
+  }
+
+  async _scanLoop() {
+    const sc = this._scan;
+    if (!sc) return;
+    const total = Math.floor((sc.stop - sc.start) / sc.step) + 1;
+    let idx = 0;
+    for (let f = sc.start; f <= sc.stop && this._scan === sc && sc.active; f += sc.step) {
+      await runAttr('ad9361-phy', 'altvoltage0', 'frequency', Math.round(f));
+      sc.acc.fill(-200); sc.n = 0;
+      await sleep(sc.dwell);
+      const nBins = sc.acc.length;
+      const dcLo = Math.floor(nBins * 0.475), dcHi = Math.ceil(nBins * 0.525);
+      let peak = -200, sum = 0, cnt = 0;
+      for (let k = 0; k < nBins; k++) {
+        if (k >= dcLo && k <= dcHi) continue;
+        if (sc.acc[k] > peak) peak = sc.acc[k];
+        sum += sc.acc[k]; cnt++;
+      }
+      const avg = cnt ? sum / cnt : -140;
+      sc.results.push({ freq: f, db: +peak.toFixed(1), avg: +avg.toFixed(1) });
+      idx++;
+      this.onScan({ done: false, idx, total, freq: f, db: +peak.toFixed(1), avg: +avg.toFixed(1), threshold: sc.threshold });
+    }
+    if (this._scan === sc) {
+      this.onScan({ done: true, results: sc.results, threshold: sc.threshold });
+      this._scan = null;
+      await this.close();
+    }
+  }
+
+  stopScan() {
+    if (this._scan) { this._scan.active = false; this._scan = null; }
+    this.close();
+    return { ok: true };
+  }
+
+  // ---------- IQ record / replay ----------
+  async recordStart(cfg = {}) {
+    if (this._rec) return { ok: false, error: '已在录制' };
+    await this.close();
+    const freq = Math.round(Number(cfg.freq) || 100e6);
+    const rate = 2.6e6; // must match pluto_tx.py playback rate
+    const gain = Number.isFinite(Number(cfg.gain)) ? Number(cfg.gain) : 40;
+    const seconds = Math.max(1, Math.min(600, Number(cfg.seconds) || 10));
+    await runAttr('ad9361-phy', 'altvoltage0', 'frequency', freq);
+    await runAttr('ad9361-phy', 'voltage0', 'sampling_frequency', Math.round(rate));
+    await runAttr('ad9361-phy', 'voltage0', 'rf_bandwidth', 2600000);
+    await runAttr('ad9361-phy', 'voltage0', 'gain_control_mode', 'manual');
+    await runAttr('ad9361-phy', 'voltage0', 'hardwaregain', Math.round(gain));
+    const dir = path.join(__dirname, '..', '..', 'cache', 'sdr_rec');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const name = `rec_${stamp}.iq`;
+    const file = path.join(dir, name);
+    this._recMeta = { file: name, freq, rate, gain, seconds, format: 's16le', createdAt: new Date().toISOString() };
+    const ws = fs.createWriteStream(file);
+    const proc = spawn(READDEV_EXE, ['-u', 'usb:', '-b', '262144', 'cf-ad9361-lpc', 'voltage0', 'voltage1'], { windowsHide: true });
+    proc.stdout.pipe(ws);
+    this._rec = { proc, ws, file, timer: setTimeout(() => this.recordStop(), seconds * 1000) };
+    this.onRecord({ state: 'recording', file: name, seconds });
+    this.onLog(`[sdr] 录制 ${(freq / 1e6).toFixed(3)} MHz, ${seconds}s → ${name}`);
+    return { ok: true, file: name, seconds };
+  }
+
+  recordStop() {
+    const r = this._rec;
+    if (!r) return { ok: true };
+    this._rec = null;
+    clearTimeout(r.timer);
+    try { r.proc.kill(); } catch {}
+    try { r.proc.stdout.unpipe(r.ws); r.ws.end(); } catch {}
+    const meta = this._recMeta || {};
+    const jsonPath = r.file.replace(/\.iq$/, '.json');
+    setTimeout(() => {
+      try {
+        const size = fs.statSync(r.file).size;
+        fs.writeFileSync(jsonPath, JSON.stringify({ ...meta, sizeBytes: size, durationSec: +(size / 4 / (meta.rate || 2.6e6)).toFixed(2) }, null, 1));
+      } catch {}
+      this.onRecord({ state: 'stopped', file: path.basename(r.file) });
+    }, 500);
+    return { ok: true, file: path.basename(r.file) };
+  }
+
+  listRecordings() {
+    const dir = path.join(__dirname, '..', '..', 'cache', 'sdr_rec');
+    try {
+      return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
+        try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; }
+      }).filter(Boolean).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    } catch { return []; }
+  }
+
+  async replay({ file, freq, loop, att } = {}) {
+    if (this._tx) return { ok: false, error: '已有重放在进行' };
+    await this.close(); // free the RX stream: the Pluto cannot RX and TX comfortably at once
+    const dir = path.join(__dirname, '..', '..', 'cache', 'sdr_rec');
+    const full = path.join(dir, path.basename(String(file || '')));
+    if (!fs.existsSync(full)) return { ok: false, error: '文件不存在' };
+    const args = [
+      path.join(__dirname, 'pluto_tx.py'),
+      '--file', full,
+      '--freq', String(Math.round(Number(freq) || 100e6)),
+      '--att', String(Number.isFinite(Number(att)) ? Number(att) : -40),
+      '--bw', '3.0',
+    ];
+    if (loop) args.push('--loop');
+    const p = spawn('python', args, { windowsHide: true });
+    this._tx = p;
+    p.stdout.on('data', (d) => this.onLog('[tx] ' + String(d).trim().slice(0, 300)));
+    p.stderr.on('data', (d) => this.onLog('[tx!] ' + String(d).trim().slice(0, 300)));
+    p.on('exit', (code) => { this._tx = null; this.onLog('[tx] 重放结束 code=' + code); });
+    this.onLog(`[sdr] 重放 ${path.basename(full)} @ ${(Number(freq) / 1e6).toFixed(3)} MHz`);
+    return { ok: true };
+  }
+
+  replayStop() {
+    if (this._tx) { try { this._tx.kill(); } catch {} this._tx = null; }
+    return { ok: true };
   }
 
   static presets() { return PRESETS; }

@@ -26,7 +26,9 @@
     <button data-tool="tools" class="on" title="工具集（全部工具）"><i>▦</i><span>工具集</span></button>
     <button data-tool="gps" title="GNSS 欺骗"><i>⌖</i><span>欺骗</span></button>
     <button data-tool="spec" title="频谱 / 瀑布"><i>▥</i><span>频谱</span></button>
-    <button data-tool="radio" title="收音机"><i>♪</i><span>收音机</span></button>
+    <button data-tool="radio" title="收音机 / 对讲机"><i>♪</i><span>收音机</span></button>
+    <button data-tool="scan" title="频段扫描 / 告警"><i>〰</i><span>扫描</span></button>
+    <button data-tool="rec" title="录制 / 重放"><i>●</i><span>录制</span></button>
   </nav>
 
   <div id="views">
@@ -224,6 +226,50 @@
       </main>
     </div>
 
+    <!-- ============ Tool: band scan ============ -->
+    <div id="view-scan" class="view hidden">
+      <div class="sdr-page">
+        <div class="sdr-toolbar">
+          <label class="grow">频段预设<select id="scan-band">
+            <option value="2380,2500">2.4G 图传/WiFi 2380–2500</option>
+            <option value="2400,2483">2.4G 精确 2400–2483</option>
+            <option value="430,440">433 遥控 430–440</option>
+            <option value="440,450">446 对讲 440–450</option>
+            <option value="1080,1100">ADS-B 1090–1100</option>
+            <option value="1560,1620">GNSS 1560–1620</option>
+            <option value="custom">自定义</option>
+          </select></label>
+          <label>起始 MHz<input id="scan-start" type="number" step="0.1" value="2380" /></label>
+          <label>终止 MHz<input id="scan-stop" type="number" step="0.1" value="2500" /></label>
+          <label>步进 MHz<input id="scan-step" type="number" step="0.1" value="5" /></label>
+          <label>驻留 ms<input id="scan-dwell" type="number" value="140" /></label>
+          <label>告警阈值 dB<input id="scan-thres" type="number" value="-60" /></label>
+          <button id="scan-run" class="btn btn-go2">开始扫描</button>
+        </div>
+        <div id="scan-note" class="note hidden"></div>
+        <canvas id="scan-chart" height="260"></canvas>
+        <div class="sdr-meta" id="scan-meta">—</div>
+        <div id="scan-alerts" class="scan-alerts"></div>
+      </div>
+    </div>
+
+    <!-- ============ Tool: record / replay ============ -->
+    <div id="view-rec" class="view hidden">
+      <div class="sdr-page">
+        <div class="sdr-toolbar">
+          <label>频率 MHz<input id="rec-freq" type="number" step="0.001" value="433.92" /></label>
+          <label>时长 s<input id="rec-sec" type="number" value="10" min="1" max="600" /></label>
+          <label>增益 dB<input id="rec-gain" type="number" value="40" /></label>
+          <label>重放衰减 dB<input id="rep-att" type="number" value="-40" /></label>
+          <button id="rec-run" class="btn btn-go2">开始录制</button>
+        </div>
+        <div id="rec-note" class="note hidden"></div>
+        <div class="sdr-meta">录制格式 2.6 MSPS / int16 (I,Q)，与重放器 1:1 匹配；文件：app\cache\sdr_rec</div>
+        <div class="tools-section-title">录制文件</div>
+        <div id="rec-list" class="rec-list"></div>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -251,7 +297,7 @@
       <div class="sdr-page">
         <div class="sdr-toolbar">
           <label>频率 MHz<input id="rad-freq" type="number" step="0.001" value="97.4" /></label>
-          <label>解调<select id="rad-demod"><option value="fm">FM 宽带</option><option value="am">AM</option></select></label>
+          <label>解调<select id="rad-demod"><option value="fm">FM 宽带</option><option value="nfm">NFM 对讲</option><option value="am">AM</option></select></label>
           <label class="grow">音量<input id="rad-vol" type="range" min="0" max="100" value="60" /></label>
           <button id="rad-run" class="btn btn-go2">播放</button>
         </div>
@@ -259,8 +305,9 @@
         <div class="rad-center">
           <div class="rad-big" id="rad-info">—</div>
           <div class="rad-level"><div id="rad-bar"></div></div>
+          <div class="kv" style="margin-top:14px;min-width:260px"><span>CTCSS 亚音</span><b id="rad-ctcss">—</b></div>
           <div class="hint" style="margin-top:16px;text-align:center">
-            FM 广播 87–108 MHz（Pluto 官方下限 325 MHz，此段灵敏度偏低但可用）· AM 需长线天线 · 纯被动接收
+            FM 广播 87–108 MHz · NFM 对讲 400–470 MHz（亚音自动识别）· AM 需长线天线 · 纯被动接收
           </div>
         </div>
       </div>

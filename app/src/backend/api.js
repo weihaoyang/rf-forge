@@ -25,6 +25,10 @@ const sdr = new SdrEngine({
   onFft: (p) => send('sdr:fft', p),
   onAudio: (b) => send('sdr:audio', b),
   onLog: log,
+  onScan: (p) => send('sdr:scan', p),
+  onCtcss: (p) => send('sdr:ctcss', p),
+  onRecord: (p) => send('sdr:record', p),
+  onError: (msg) => send('sdr:error', { error: msg }),
 });
 
 let registered = false;
@@ -51,11 +55,20 @@ function register(win) {
 
   // ---- SDR toolbox ----
   ipcMain.handle('sdr:open', async (_e, cfg) => {
+    const st = sdr.status();
+    if (st.tx) return { ok: false, error: '重放发射进行中，请先停止再接收' };
     try { return await sdr.open(cfg || {}); } catch (e) { return { ok: false, error: e.message }; }
   });
   ipcMain.handle('sdr:close', async () => { try { return await sdr.close(); } catch (e) { return { ok: false, error: e.message }; } });
   ipcMain.handle('sdr:status', () => sdr.status());
   ipcMain.handle('sdr:presets', () => SdrEngine.presets());
+  ipcMain.handle('sdr:scan', async (_e, cfg) => { try { return await sdr.startScan(cfg || {}); } catch (e) { return { ok: false, error: e.message }; } });
+  ipcMain.handle('sdr:scan-stop', () => sdr.stopScan());
+  ipcMain.handle('sdr:record-start', async (_e, cfg) => { try { return await sdr.recordStart(cfg || {}); } catch (e) { return { ok: false, error: e.message }; } });
+  ipcMain.handle('sdr:record-stop', () => sdr.recordStop());
+  ipcMain.handle('sdr:rec-list', () => sdr.listRecordings());
+  ipcMain.handle('sdr:replay', (_e, cfg) => sdr.replay(cfg || {}));
+  ipcMain.handle('sdr:replay-stop', () => sdr.replayStop());
 
   // ---- flat tool catalog (built-in + local CLI / open-source suite) ----
   ipcMain.handle('tools:catalog', () => ({ builtin: toolCatalog.BUILTIN, cli: toolCatalog.detect() }));
