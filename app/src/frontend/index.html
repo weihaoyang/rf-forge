@@ -285,6 +285,35 @@
       </div>
     </div>
 
+    <!-- ============ Tool: loopback self-test ============ -->
+    <div id="view-selftest" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">环回自检</div>
+            <div class="hint" style="margin:0">单进程全双工：发射测试信号并从 RX 端接收，验证 TX / RX / 频谱 / 解调整条链路。需同时连接 TX 与 RX 天线。</div>
+          </div>
+          <button id="st-run" class="btn btn-go2">运行自检</button>
+        </div>
+        <div id="st-note" class="note"></div>
+        <div class="st-cards">
+          <div class="st-card">
+            <div class="t-name">1 GHz CW（频谱 / FFT）</div>
+            <div class="st-lines"><span>状态</span><b id="st-cw-state">—</b></div>
+            <div class="st-lines"><span>峰值频偏</span><b id="st-cw-peak">—</b></div>
+            <div class="st-lines"><span>SNR</span><b id="st-cw-snr">—</b></div>
+          </div>
+          <div class="st-card">
+            <div class="t-name">445 MHz NFM（解调 / CTCSS）</div>
+            <div class="st-lines"><span>状态</span><b id="st-nfm-state">—</b></div>
+            <div class="st-lines"><span>1 kHz 音调 SNR</span><b id="st-nfm-tone">—</b></div>
+            <div class="st-lines"><span>177.3 Hz 亚音 SNR</span><b id="st-nfm-ctcss">—</b></div>
+          </div>
+        </div>
+        <div class="hint" id="st-log" style="font-family:var(--mono);font-size:11px"></div>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -338,5 +367,6 @@
 <script src="sdr_panel.js"></script>
 <script src="tools_panel.js"></script>
 <script src="env_panel.js"></script>
+<script src="selftest_panel.js"></script>
 </body>
 </html>

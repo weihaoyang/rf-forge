@@ -21,6 +21,7 @@ const BUILTIN = [
   { id: 'radio', name: '收音机 / 对讲机', desc: 'FM / NFM / AM 解调收听，NFM 自动识别 CTCSS 亚音（iio 原生链路，纯被动）', view: 'radio' },
   { id: 'scan', name: '频段扫描 / 告警', desc: '宽带能量扫描：2.4G 图传、433 遥控、446 对讲、ADS-B、GNSS，超阈值告警', view: 'scan' },
   { id: 'rec', name: '录制 / 重放', desc: 'IQ 录制（2.6 MSPS）与任意频点重放，支持循环与衰减调节', view: 'rec' },
+  { id: 'selftest', name: '环回自检', desc: '单进程全双工闭环：1 GHz CW + 445 MHz NFM/CTCSS，验证 TX/RX/频谱/解调整条链路', view: 'selftest' },
 ];
 
 const CLI = [

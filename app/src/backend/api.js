@@ -6,6 +6,7 @@ const devices = require('./devices');
 const { SdrEngine } = require('./sdr');
 const toolCatalog = require('./tools');
 const envMgr = require('./env');
+const selftest = require('./selftest');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
 const { Orchestrator } = require('./orchestrator');
@@ -71,6 +72,12 @@ function register(win) {
   ipcMain.handle('sdr:rec-list', () => sdr.listRecordings());
   ipcMain.handle('sdr:replay', (_e, cfg) => sdr.replay(cfg || {}));
   ipcMain.handle('sdr:replay-stop', () => sdr.replayStop());
+
+  // ---- RF loopback self-test (TX -> air -> RX, single process) ----
+  ipcMain.handle('selftest:run', async () => {
+    try { return await selftest.run((p) => send('selftest:progress', p)); }
+    catch (e) { return { ok: false, error: e.message }; }
+  });
 
   // ---- built-in environment manager (portable runtime + decoders) ----
   ipcMain.handle('env:list', () => envMgr.detect());

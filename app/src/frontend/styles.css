@@ -263,6 +263,13 @@ input:focus, select:focus {
 .pbar { height: 6px; background: #eef0f3; border-radius: 99px; overflow: hidden; }
 .pbar i { display: block; height: 100%; width: 0%; background: var(--accent); transition: width .2s; }
 .env-phase { font-size: 11px; color: var(--dim); font-family: var(--mono); }
+.st-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.st-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px; background: var(--surface); }
+.st-card .t-name { margin-bottom: 8px; }
+.st-lines { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12.5px; color: var(--dim); }
+.st-lines b { font-family: var(--mono); color: var(--txt-2); font-weight: 600; }
+.st-ok { color: var(--accent-ink) !important; }
+.st-bad { color: var(--bad) !important; }
 .runner-head { display: flex; align-items: flex-start; gap: 14px; }
 .preset-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .preset-row:empty { display: none; }
