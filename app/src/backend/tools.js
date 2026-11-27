@@ -1,0 +1,172 @@
+// tools.js - flat tool catalog: built-in workbench tools + local CLI / open-source suite.
+// Detection is automatic (PATH + known dirs + python modules); run/stop streams output.
+'use strict';
+const { spawn, execSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const SEARCH_DIRS = [
+  'F:\\gps\\tools\\hackrf',
+  'F:\\gps\\tools',
+  'F:\\pluto',
+  'C:\\Program Files',
+  'C:\\Program Files (x86)',
+  process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs') : null,
+].filter(Boolean);
+
+const BUILTIN = [
+  { id: 'gps', name: 'GNSS 欺骗', desc: 'PlutoSDR GPS L1 信号生成与发射，地图选点/轨迹规划，受害接收机实时验证', view: 'gps' },
+  { id: 'spec', name: '频谱分析 / 瀑布', desc: 'PlutoSDR 实时频谱与瀑布图，预设 GNSS / 2.4G / ADS-B / AIS 等频段', view: 'spec' },
+  { id: 'radio', name: '收音机', desc: 'FM / AM 解调收听（iio 原生链路，纯被动接收）', view: 'radio' },
+];
+
+const CLI = [
+  // ---- HackRF suite ----
+  {
+    id: 'hackrf_info', group: 'HackRF', name: 'hackrf_info', exe: ['hackrf_info.exe', 'hackrf_info'],
+    desc: '读取 HackRF 设备信息（序列号、板型、固件版本）',
+    presets: [{ name: '设备信息', args: '' }],
+  },
+  {
+    id: 'hackrf_sweep', group: 'HackRF', name: 'hackrf_sweep', exe: ['hackrf_sweep.exe', 'hackrf_sweep'],
+    desc: '宽带频谱扫描 1 MHz–6 GHz，输出 CSV（可配合外部绘图）',
+    presets: [
+      { name: '2.4G WiFi/图传', args: '-f 2400:2500 -w 100000 -1' },
+      { name: '5.8G 图传', args: '-f 5700:5900 -w 100000 -1' },
+      { name: 'GNSS L1', args: '-f 1550:1600 -w 50000 -1' },
+      { name: '900M 遥控', args: '-f 900:930 -w 100000 -1' },
+    ],
+  },
+  {
+    id: 'hackrf_transfer', group: 'HackRF', name: 'hackrf_transfer', exe: ['hackrf_transfer.exe', 'hackrf_transfer'],
+    desc: 'IQ 收发：-r 接收 / -t 发射（需外接天线与功放）',
+    presets: [
+      { name: '接收 GNSS L1', args: '-r gnss_l1.iq -f 1575420000 -s 4000000 -g 32 -l 32 -a 1' },
+      { name: '接收 2.4G', args: '-r wifi_24.iq -f 2440000000 -s 4000000 -g 32 -l 32 -a 1' },
+      { name: '发射示例', args: '-t gnss_l1.iq -f 1575420000 -s 4000000 -a 0' },
+    ],
+  },
+  {
+    id: 'hackrf_clock', group: 'HackRF', name: 'hackrf_clock', exe: ['hackrf_clock.exe', 'hackrf_clock'],
+    desc: '时钟检测：内部/外部参考、PPM 校准',
+    presets: [{ name: '读取时钟状态', args: '' }],
+  },
+  {
+    id: 'hackrf_debug', group: 'HackRF', name: 'hackrf_debug', exe: ['hackrf_debug.exe', 'hackrf_debug'],
+    desc: '寄存器级调试与收发链路自检',
+    presets: [{ name: '全部寄存器', args: '--register' }],
+  },
+  // ---- GNU Radio ----
+  {
+    id: 'gnuradio', group: 'GNU Radio', name: 'GNU Radio', exe: ['gnuradio-companion.exe', 'gnuradio-companion'],
+    pyModule: 'gnuradio',
+    desc: '流图框架：数千个现成流图与 OOT 模块（FM/ADS-B/AIS/寻呼/GNSS/雷达…）',
+    url: 'https://github.com/radioconda/radioconda-installer/releases',
+    presets: [],
+  },
+  // ---- decoders ----
+  {
+    id: 'satdump', group: '卫星', name: 'SatDump', exe: ['satdump.exe', 'satdump'],
+    desc: '气象卫星解码：NOAA APT、Meteor LRPT、HRPT 等（原生支持 PlutoSDR）',
+    url: 'https://github.com/SatDump/SatDump/releases',
+    presets: [],
+  },
+  {
+    id: 'aiscatcher', group: 'AIS', name: 'AIS-catcher', exe: ['AIS-catcher.exe', 'AIS-catcher', 'aiscatcher.exe'],
+    desc: '船舶 AIS 接收 161.975/162.025 MHz，支持 SoapySDR/Pluto，可输出 Web 地图',
+    url: 'https://github.com/jvde-github/AIS-catcher/releases',
+    presets: [],
+  },
+  {
+    id: 'readsb', group: 'ADS-B', name: 'readsb / dump1090', exe: ['readsb.exe', 'readsb', 'dump1090.exe', 'dump1090'],
+    desc: 'ADS-B 1090 MHz 飞机航迹（需 Soapy/Pluto 输入）',
+    url: 'https://github.com/wiedehopf/readsb/releases',
+    presets: [],
+  },
+  {
+    id: 'multimon', group: '解调', name: 'multimon-ng', exe: ['multimon-ng.exe', 'multimon-ng'],
+    desc: 'POCSAG/FLEX 寻呼、AIS、EAS 等数字解调（需音频源）',
+    url: 'https://github.com/EliasOenal/multimon-ng/releases',
+    presets: [],
+  },
+  {
+    id: 'sdrangel', group: '综合', name: 'SDRangel', exe: ['sdrangel.exe', 'SDRangel.exe'],
+    desc: '综合 SDR 工作台：频谱、模拟/数字解调、ADS-B/AIS/APRS 等',
+    url: 'https://github.com/f4exb/sdrangel/releases',
+    presets: [],
+  },
+  {
+    id: 'pocketsdr', group: 'GNSS', name: 'PocketSDR (Python)', exe: [],
+    pyModule: 'pocketsdr',
+    desc: 'GNSS L1/L2/L5/L6 实时接收与信号分析，可把 PlutoSDR 当 GNSS 前端',
+    url: 'https://github.com/tomojitakasu/PocketSDR',
+    presets: [],
+  },
+];
+
+function findExe(names) {
+  if (!names || !names.length) return null;
+  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean).concat(SEARCH_DIRS);
+  for (const d of dirs) {
+    for (const n of names) {
+      try { const p = path.join(d, n); if (fs.existsSync(p)) return p; } catch {}
+    }
+  }
+  return null;
+}
+
+function hasPyModule(mod) {
+  try {
+    execSync(`python -c "import ${mod}"`, { stdio: 'ignore', timeout: 6000, windowsHide: true });
+    return true;
+  } catch { return false; }
+}
+
+function detect() {
+  return CLI.map((t) => {
+    let p = findExe(t.exe);
+    let installed = !!p;
+    if (!installed && t.pyModule) {
+      if (hasPyModule(t.pyModule)) { installed = true; p = 'python -m ' + t.pyModule; }
+    }
+    return { ...t, path: p, installed };
+  });
+}
+
+const running = new Map(); // id -> child
+
+function run(id, args, send) {
+  const t = CLI.find((x) => x.id === id);
+  if (!t) return { ok: false, error: '未知工具: ' + id };
+  const det = detect().find((x) => x.id === id);
+  if (!det || !det.installed) return { ok: false, error: `${t.name} 未安装` };
+  stop(id);
+  const cmd = det.path.startsWith('python') ? 'python' : det.path;
+  const argv = det.path.startsWith('python')
+    ? ['-m', t.pyModule, ...String(args || '').split(/\s+/).filter(Boolean)]
+    : String(args || '').split(/\s+/).filter(Boolean);
+  let child;
+  try {
+    child = spawn(cmd, argv, { windowsHide: true, cwd: process.cwd() });
+  } catch (e) { return { ok: false, error: e.message }; }
+  running.set(id, child);
+  const emit = (data) => send('tools:out', { id, data: String(data) });
+  child.stdout.on('data', emit);
+  child.stderr.on('data', emit);
+  child.on('error', (e) => send('tools:out', { id, data: `[error] ${e.message}\n` }));
+  child.on('exit', (code) => {
+    running.delete(id);
+    send('tools:exit', { id, code });
+  });
+  return { ok: true, id, cmd, argv };
+}
+
+function stop(id) {
+  const c = running.get(id);
+  if (!c) return { ok: true };
+  try { c.kill(); } catch {}
+  running.delete(id);
+  return { ok: true };
+}
+
+module.exports = { BUILTIN, CLI, detect, run, stop };

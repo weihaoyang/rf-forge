@@ -1,0 +1,138 @@
+// tools_panel.js - flat tool catalog (built-in + CLI) and the generic CLI runner
+'use strict';
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const F = window.forge;
+  let cliTools = [];
+  let current = null; // tool open in the runner
+
+  function el(tag, cls, text) {
+    const d = document.createElement(tag);
+    if (cls) d.className = cls;
+    if (text != null) d.textContent = text;
+    return d;
+  }
+
+  // ---------------- catalog ----------------
+  async function loadCatalog() {
+    let cat = { builtin: [], cli: [] };
+    try { cat = await F.invoke('tools:catalog'); } catch (e) { console.log('catalog:', e); }
+    cliTools = cat.cli || [];
+
+    // built-in cards
+    const b = $('tools-builtin');
+    b.innerHTML = '';
+    for (const t of cat.builtin || []) {
+      const card = el('div', 'tool-card');
+      const left = el('div');
+      const nm = el('div', 't-name', t.name);
+      nm.appendChild(el('span', 't-state ok', '  内置'));
+      left.appendChild(nm);
+      left.appendChild(el('div', 't-desc', t.desc));
+      const act = el('div', 't-actions');
+      const btn = el('button', 'btn btn-xs', '打开');
+      btn.onclick = () => Shell.switchView(t.view);
+      act.appendChild(btn);
+      card.appendChild(left); card.appendChild(act);
+      b.appendChild(card);
+    }
+
+    // CLI cards
+    const c = $('tools-cli');
+    c.innerHTML = '';
+    for (const t of cliTools) {
+      const card = el('div', 'tool-card');
+      const left = el('div');
+      const nm = el('div', 't-name');
+      nm.appendChild(document.createTextNode(t.name));
+      nm.appendChild(el('span', 't-state' + (t.installed ? ' ok' : ''), t.installed ? '  已安装' : '  未安装'));
+      nm.appendChild(el('span', 't-badge', '  ' + t.group));
+      left.appendChild(nm);
+      left.appendChild(el('div', 't-desc', t.desc));
+      if (t.installed && t.path) left.appendChild(el('div', 't-path', t.path));
+      const act = el('div', 't-actions');
+      if (t.installed) {
+        const r = el('button', 'btn btn-xs', '运行');
+        r.onclick = () => openRunner(t);
+        act.appendChild(r);
+        if (t.exe && t.exe.length) {
+          const o = el('button', 'btn btn-xs', '直接打开');
+          o.onclick = () => F.invoke('shell:launch', t.path);
+          act.appendChild(o);
+        }
+      } else if (t.url) {
+        const g = el('button', 'btn btn-xs', '获取');
+        g.onclick = () => F.invoke('shell:open', t.url);
+        act.appendChild(g);
+      }
+      card.appendChild(left); card.appendChild(act);
+      c.appendChild(card);
+    }
+  }
+
+  // ---------------- runner ----------------
+  function openRunner(t) {
+    current = t;
+    $('run-title').textContent = t.name;
+    $('run-desc').textContent = t.desc || '';
+    $('run-exe').textContent = t.path || '—';
+    $('run-out').textContent = '';
+    $('run-stop').classList.add('hidden');
+    $('run-start').disabled = false;
+    const pre = $('run-presets');
+    pre.innerHTML = '';
+    const argsEl = $('run-args');
+    argsEl.value = '';
+    for (const p of t.presets || []) {
+      const b = el('button', 'btn btn-xs', p.name);
+      b.onclick = () => { argsEl.value = p.args || ''; };
+      pre.appendChild(b);
+    }
+    Shell.switchView('runner');
+  }
+
+  function appendOut(s) {
+    const out = $('run-out');
+    out.textContent += s;
+    if (out.textContent.length > 200000) out.textContent = out.textContent.slice(-120000);
+    out.scrollTop = out.scrollHeight;
+  }
+
+  F.onToolsOut((p) => {
+    if (current && p.id === current.id) appendOut(p.data);
+  });
+  F.onToolsExit((p) => {
+    if (current && p.id === current.id) {
+      appendOut(`\n[进程退出 code=${p.code}]\n`);
+      $('run-stop').classList.add('hidden');
+      $('run-start').disabled = false;
+    }
+  });
+
+  // ---------------- wiring ----------------
+  document.addEventListener('DOMContentLoaded', () => {
+    loadCatalog();
+    $('tools-refresh').onclick = loadCatalog;
+    $('run-back').onclick = () => Shell.switchView('tools');
+    $('run-start').onclick = async () => {
+      if (!current) return;
+      const args = $('run-args').value;
+      appendOut(`\n> ${current.path || current.name} ${args}\n\n`);
+      $('run-start').disabled = true;
+      $('run-stop').classList.remove('hidden');
+      const r = await F.invoke('tools:run', { id: current.id, args });
+      if (!r.ok) {
+        appendOut('[启动失败] ' + r.error + '\n');
+        $('run-start').disabled = false;
+        $('run-stop').classList.add('hidden');
+      }
+    };
+    $('run-stop').onclick = async () => {
+      if (!current) return;
+      await F.invoke('tools:stop', { id: current.id });
+      appendOut('\n[已停止]\n');
+      $('run-stop').classList.add('hidden');
+      $('run-start').disabled = false;
+    };
+  });
+})();

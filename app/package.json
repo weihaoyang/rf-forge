@@ -1,0 +1,17 @@
+{
+  "name": "gnss-forge",
+  "version": "1.0.0",
+  "description": "GNSS Forge - One-click GPS spoofing & simulation workbench (PlutoSDR + u-blox)",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "weihaoyang",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^37.0.0"
+  },
+  "dependencies": {
+    "serialport": "^12.0.0"
+  }
+}

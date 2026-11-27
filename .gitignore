@@ -1,0 +1,30 @@
+# dependencies / build output
+node_modules/
+app/node_modules/
+dist/
+out/
+# vendored third-party sources & toolchain trees (local only)
+tools/
+*.obj
+*.o
+*.pyc
+__pycache__/
+app/npm_install.log
+app/npm_install.done
+
+# runtime cache: IQ dumps, ephemeris, screenshots, dev CDP scripts
+app/cache/
+
+# large binaries / scratch
+*.bin
+*.iq
+*.wav
+*.gz
+tmp_*
+gpssim.bin
+
+# editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>RF Forge — SDR 射频工作台</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">
+    <span class="brand-logo">⌖</span>
+    <span class="brand-name">RF&nbsp;Forge</span>
+    <span class="brand-sub">SDR 射频工作台 · 工具集</span>
+  </div>
+  <div class="top-state">
+    <span id="state-pill" class="pill pill-idle">待机</span>
+    <span id="sat-badge" class="pill pill-dim">卫星 —</span>
+    <span id="tx-badge" class="pill pill-dim">TX 停止</span>
+  </div>
+  <div id="clock" class="clock">--:--:-- UTC</div>
+</header>
+
+<div id="shell">
+  <nav id="rail">
+    <button data-tool="tools" class="on" title="工具集（全部工具）"><i>▦</i><span>工具集</span></button>
+    <button data-tool="gps" title="GNSS 欺骗"><i>⌖</i><span>欺骗</span></button>
+    <button data-tool="spec" title="频谱 / 瀑布"><i>▥</i><span>频谱</span></button>
+    <button data-tool="radio" title="收音机"><i>♪</i><span>收音机</span></button>
+  </nav>
+
+  <div id="views">
+    <!-- ============ Home: tool catalog ============ -->
+    <div id="view-tools" class="view">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">工具集</div>
+            <div class="hint" style="margin:0">内置工具直接运行；本机 CLI 工具自动检测，未安装的按提示获取后点「重新检测」。所有工具平级，点卡片进入各自工作区。</div>
+          </div>
+          <button id="tools-refresh" class="btn btn-sm">重新检测</button>
+        </div>
+        <div class="tools-section-title">内置工具</div>
+        <div id="tools-builtin" class="tools-grid"></div>
+        <div class="tools-section-title">本机 CLI 工具 / 开源套件</div>
+        <div id="tools-cli" class="tools-grid"></div>
+      </div>
+    </div>
+
+    <!-- ============ Tool: generic CLI runner ============ -->
+    <div id="view-runner" class="view hidden">
+      <div class="sdr-page">
+        <div class="runner-head">
+          <button id="run-back" class="btn btn-sm btn-ghost" style="width:auto">← 返回工具集</button>
+          <div>
+            <div class="tools-title" id="run-title">—</div>
+            <div class="hint" style="margin:0" id="run-desc">—</div>
+          </div>
+        </div>
+        <div class="kv"><span>可执行文件</span><b id="run-exe">—</b></div>
+        <div id="run-presets" class="preset-row"></div>
+        <div class="sdr-toolbar">
+          <label class="grow">参数<input id="run-args" type="text" placeholder="命令行参数" /></label>
+          <button id="run-start" class="btn btn-go2">运行</button>
+          <button id="run-stop" class="btn btn-sm hidden">停止</button>
+        </div>
+        <pre id="run-out" class="runner-out"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: GNSS spoofing ============ -->
+    <div id="view-gps" class="view hidden">
+      <main id="layout">
+        <aside id="left">
+          <section class="panel" id="panel-devices">
+            <h2><span class="dot" id="dot-pluto"></span> 发射设备 (PlutoSDR)</h2>
+            <div class="kv"><span>USB 设备</span><b id="pluto-present">检测中…</b></div>
+            <div class="kv"><span>IIO 接口 (MI_05)</span><b id="pluto-iio">—</b></div>
+            <div class="kv"><span>gps-sdr-sim</span><b id="tool-sim">—</b></div>
+            <div class="kv"><span>plutoplayer</span><b id="tool-player">—</b></div>
+            <div class="kv"><span>受害接收机</span><b id="victim-port">未检测</b></div>
+            <button class="btn btn-ghost btn-sm" id="btn-scan">重新扫描设备</button>
+          </section>
+
+          <section class="panel" id="panel-mission">
+            <h2>任务参数</h2>
+            <div class="seg" id="seg-mode">
+              <button data-mode="static" class="on">静态位置</button>
+              <button data-mode="track">轨迹飞行</button>
+            </div>
+
+            <div id="static-row">
+              <div class="kv"><span>欺骗位置</span><b id="loc-display">点击地图选择</b></div>
+              <div class="row3">
+                <label>纬度<input id="in-lat" type="number" step="0.0001" /></label>
+                <label>经度<input id="in-lon" type="number" step="0.0001" /></label>
+                <label>高度m<input id="in-alt" type="number" value="50" /></label>
+              </div>
+            </div>
+
+            <div id="track-row" class="hidden">
+              <div class="kv"><span>航路点</span><b id="wp-count">0 个</b></div>
+              <div class="kv"><span>路径长度</span><b id="track-dist">—</b></div>
+              <div class="kv"><span>预计时长</span><b id="track-time">—</b></div>
+              <div id="wp-list" class="wp-list"></div>
+              <div class="row3">
+                <label>巡航速度 km/h<input id="in-speed" type="number" value="36" min="1" max="900" /></label>
+              </div>
+            </div>
+
+            <div class="slider">
+              <label>发射衰减 <b id="att-val">-60 dB</b></label>
+              <input id="in-att" type="range" min="-80" max="0" value="-60" />
+              <small>衰减越大信号越弱；首次实验建议 -50 ~ -65 dB，防止烧坏接收机</small>
+            </div>
+            <div class="slider">
+              <label>RF 带宽 <b id="bw-val">3.0 MHz</b></label>
+              <input id="in-bw" type="range" min="1" max="5" step="0.5" value="3" />
+            </div>
+            <div class="row3">
+              <label>时长(秒)<input id="in-dur" type="number" value="120" min="2" max="86400" /></label>
+            </div>
+            <div class="row3">
+              <label>模拟时间 (UTC, 可选)<input id="in-simtime" type="text" placeholder="YYYY/MM/DD,HH:MM:SS" /></label>
+            </div>
+            <small class="hint">留空 = 当前 UTC 时间；星历有效期窗口外时建议钉在窗口内（如 2026/11/18,19:55:00）</small>
+            <label class="chk"><input id="in-loop" type="checkbox" checked /> 循环发射（信号播完自动重发）</label>
+          </section>
+
+          <section class="panel" id="panel-action">
+            <button id="btn-start" class="btn btn-go">▶ 一键开始欺骗</button>
+            <button id="btn-stop" class="btn btn-stop hidden">■ 停止</button>
+            <div id="run-info" class="run-info"></div>
+          </section>
+        </aside>
+
+        <div id="map-wrap">
+          <div id="map"></div>
+          <div id="map-ui">
+            <div class="mcard" id="search-card">
+              <div class="search-row">
+                <span class="ic">⌕</span>
+                <input id="map-search" type="text" placeholder="搜索地点（故宫 / 天安门 / 39.9042,116.4074）" autocomplete="off" spellcheck="false" />
+                <button id="btn-locate" class="icbtn" title="定位当前位置">◎</button>
+                <button id="btn-route" class="icbtn" title="规划路线">⇢</button>
+              </div>
+              <div id="search-note" class="note hidden"></div>
+              <div id="search-results" class="sres hidden"></div>
+            </div>
+            <div class="mcard hidden" id="route-card">
+              <div class="row">
+                <label>起点</label>
+                <input id="rd-from" type="text" placeholder="点 ◎ 用当前定位，或输入地点" />
+                <button id="btn-from-here" class="icbtn" title="用当前定位作起点">◎</button>
+              </div>
+              <div class="row">
+                <label>终点</label>
+                <input id="rd-to" type="text" placeholder="点 ⊕ 用欺骗位置，或输入地点" />
+                <button id="btn-to-target" class="icbtn" title="用欺骗位置作终点">⊕</button>
+              </div>
+              <div class="seg" id="seg-prof">
+                <button data-prof="auto" class="on">驾车</button>
+                <button data-prof="pedestrian">步行</button>
+                <button data-prof="bicycle">骑行</button>
+              </div>
+              <div class="row">
+                <button id="btn-plan" class="btn btn-sm">规划路线</button>
+              </div>
+              <div id="route-res" class="res"></div>
+              <div class="row2">
+                <button id="btn-use-route" class="btn btn-sm btn-ghost hidden">用作航路</button>
+                <button id="btn-clear-route" class="btn btn-sm btn-ghost hidden">清除</button>
+              </div>
+            </div>
+          </div>
+          <div id="map-hint">静态模式：点击地图设置欺骗位置 · 轨迹模式：连续点击添加航路点（右键撤销最后一个）</div>
+          <div id="map-legend">
+            <span class="lg"><i class="sw sw-target"></i>欺骗位置</span>
+            <span class="lg"><i class="sw sw-victim"></i>接收机定位</span>
+            <span class="lg"><i class="sw sw-track"></i>航路</span>
+          </div>
+        </div>
+
+        <aside id="right">
+          <section class="panel" id="panel-spoof">
+            <h2>发射状态</h2>
+            <div class="kv"><span>状态机</span><b id="sp-state">idle</b></div>
+            <div class="kv"><span>信号文件</span><b id="sp-file">—</b></div>
+            <div class="kv"><span>信号大小</span><b id="sp-size">—</b></div>
+            <div class="kv"><span>可见卫星</span><b id="sp-sats">—</b></div>
+            <div class="kv"><span>已运行</span><b id="sp-runtime">—</b></div>
+            <div class="kv"><span>重发次数</span><b id="sp-restarts">—</b></div>
+          </section>
+
+          <section class="panel" id="panel-victim">
+            <h2><span class="dot" id="dot-victim"></span> 受害接收机 (u-blox M8)</h2>
+            <div class="kv"><span>串口</span><b id="vt-port">—</b></div>
+            <div class="kv"><span>定位质量</span><b id="vt-quality">—</b></div>
+            <div class="kv"><span>纬度</span><b id="vt-lat">—</b></div>
+            <div class="kv"><span>经度</span><b id="vt-lon">—</b></div>
+            <div class="kv"><span>高程 m</span><b id="vt-alt">—</b></div>
+            <div class="kv"><span>卫星数</span><b id="vt-sats">—</b></div>
+            <div class="kv"><span>速度 m/s</span><b id="vt-spd">—</b></div>
+            <div class="kv"><span>HDOP</span><b id="vt-dop">—</b></div>
+            <div class="row3">
+              <label>波特率<select id="sel-baud"><option>9600</option><option>115200</option><option>38400</option></select></label>
+            </div>
+            <div class="btnrow">
+              <button id="btn-vopen" class="btn btn-ghost btn-sm">监听 COM</button>
+              <button id="btn-vclose" class="btn btn-ghost btn-sm">关闭</button>
+            </div>
+          </section>
+
+          <section class="panel panel-flex" id="panel-feed">
+            <h2>NMEA 实时数据</h2>
+            <pre id="nmea-feed"></pre>
+          </section>
+
+          <section class="panel panel-flex" id="panel-log">
+            <h2>系统日志 <button id="btn-logclear" class="btn btn-ghost btn-xs">清空</button></h2>
+            <pre id="sys-log"></pre>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <!-- ============ Tool: spectrum / waterfall ============ -->
+    <div id="view-spec" class="view hidden">
+      <div class="sdr-page">
+        <div class="sdr-toolbar">
+          <label class="grow">预设<select id="sdr-preset"></select></label>
+          <label>中心频率 MHz<input id="sdr-freq" type="number" step="0.001" value="1090" /></label>
+          <label>采样率 MSPS<select id="sdr-rate">
+            <option value="1.2">1.2</option>
+            <option value="2.4" selected>2.4</option>
+            <option value="4.8">4.8</option>
+            <option value="7.68">7.68</option>
+          </select></label>
+          <label class="grow">增益 <b id="sdr-gain-v">40 dB</b><input id="sdr-gain" type="range" min="0" max="73" value="40" /></label>
+          <button id="sdr-run" class="btn btn-go2">开始接收</button>
+        </div>
+        <div id="sdr-note" class="note"></div>
+        <canvas id="sdr-spec" height="320"></canvas>
+        <canvas id="sdr-water" height="300"></canvas>
+        <div class="sdr-meta" id="sdr-meta">—</div>
+      </div>
+    </div>
+
+    <!-- ============ Tool: radio ============ -->
+    <div id="view-radio" class="view hidden">
+      <div class="sdr-page">
+        <div class="sdr-toolbar">
+          <label>频率 MHz<input id="rad-freq" type="number" step="0.001" value="97.4" /></label>
+          <label>解调<select id="rad-demod"><option value="fm">FM 宽带</option><option value="am">AM</option></select></label>
+          <label class="grow">音量<input id="rad-vol" type="range" min="0" max="100" value="60" /></label>
+          <button id="rad-run" class="btn btn-go2">播放</button>
+        </div>
+        <div id="rad-note" class="note"></div>
+        <div class="rad-center">
+          <div class="rad-big" id="rad-info">—</div>
+          <div class="rad-level"><div id="rad-bar"></div></div>
+          <div class="hint" style="margin-top:16px;text-align:center">
+            FM 广播 87–108 MHz（Pluto 官方下限 325 MHz，此段灵敏度偏低但可用）· AM 需长线天线 · 纯被动接收
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+<script src="mapui.js"></script>
+<script src="shell.js"></script>
+<script src="sdr_panel.js"></script>
+<script src="tools_panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+// api.js - IPC layer: registers ipcMain handlers bridging renderer <-> backend.
+'use strict';
+const { ipcMain, shell } = require('electron');
+const path = require('path');
+const devices = require('./devices');
+const { SdrEngine } = require('./sdr');
+const toolCatalog = require('./tools');
+const ephemeris = require('./ephemeris');
+const geodesy = require('./geodesy');
+const { Orchestrator } = require('./orchestrator');
+const { VictimMonitor } = require('./victim');
+const { nmea: nmeaGen } = (() => { try { return { nmea: require('./nmea') }; } catch { return { nmea: null }; } })();
+
+let winRef = null;
+const send = (channel, payload) => { if (winRef && !winRef.isDestroyed()) winRef.send(channel, payload); };
+const log = (line) => send('log', { line, at: Date.now() });
+
+const orch = new Orchestrator({ log, emit: (ev, data) => send('forge-event', { ev, data, at: Date.now() }) });
+const victim = new VictimMonitor({
+  onSentence: (s) => send('victim:sentence', { s }),
+  onFix: (f) => send('victim:fix', { f }),
+  onState: (s) => send('victim:state', s),
+});
+const sdr = new SdrEngine({
+  onFft: (p) => send('sdr:fft', p),
+  onAudio: (b) => send('sdr:audio', b),
+  onLog: log,
+});
+
+let registered = false;
+function register(win) {
+  winRef = win;
+  if (registered) return;
+  registered = true;
+
+  ipcMain.handle('devices:scan', async () => devices.scanDevices());
+  ipcMain.handle('devices:probe', async (_e, p) => devices.probeVictimPort(p.port, p.baud || 9600));
+  // lightweight Pluto health check (pnputil only, no COM probing) used as a
+  // live gate before forge:start — see plutoIioStatus in devices.js
+  ipcMain.handle('pluto:check', async () => devices.plutoIioStatus());
+
+  // GNSS TX and the SDR RX share the Pluto's USB link: free the RX stream first
+  ipcMain.handle('forge:start', async (_e, params) => { try { await sdr.close(); } catch {} return orch.start(params || {}); });
+  ipcMain.handle('forge:stop', async (_e, opts) => orch.stop(opts || {}));
+  ipcMain.handle('forge:status', () => orch.status());
+
+  ipcMain.handle('victim:open', async (_e, p) => victim.open(p.port, p.baud || 9600));
+  ipcMain.handle('victim:close', async () => victim.close());
+  // send a raw NMEA/UBX command (e.g. $PUBXCONFIG to enable GSV/GSA)
+  ipcMain.handle('victim:send', async (_e, p) => victim.send(p && p.text));
+
+  // ---- SDR toolbox ----
+  ipcMain.handle('sdr:open', async (_e, cfg) => {
+    try { return await sdr.open(cfg || {}); } catch (e) { return { ok: false, error: e.message }; }
+  });
+  ipcMain.handle('sdr:close', async () => { try { return await sdr.close(); } catch (e) { return { ok: false, error: e.message }; } });
+  ipcMain.handle('sdr:status', () => sdr.status());
+  ipcMain.handle('sdr:presets', () => SdrEngine.presets());
+
+  // ---- flat tool catalog (built-in + local CLI / open-source suite) ----
+  ipcMain.handle('tools:catalog', () => ({ builtin: toolCatalog.BUILTIN, cli: toolCatalog.detect() }));
+  ipcMain.handle('tools:run', (_e, p) => toolCatalog.run(p && p.id, p && p.args, send));
+  ipcMain.handle('tools:stop', (_e, p) => toolCatalog.stop(p && p.id));
+  ipcMain.handle('shell:open', (_e, url) => {
+    if (/^https?:\/\//i.test(String(url))) shell.openExternal(String(url));
+    return { ok: true };
+  });
+  ipcMain.handle('shell:launch', (_e, exe) => {
+    try {
+      const { spawn } = require('child_process');
+      const p = spawn(String(exe), [], { detached: true, stdio: 'ignore', windowsHide: false });
+      p.unref();
+      return { ok: true };
+    } catch (e) { return { ok: false, error: e.message }; }
+  });
+
+  ipcMain.handle('ephem:refresh', async (_e, opts) => {
+    try {
+      const nav = await ephemeris.getRinex2Nav(new Date(), { force: true, log });
+      return { ok: true, ...nav };
+    } catch (e) { return { ok: false, error: e.message }; }
+  });
+
+  // trajectory preview: given waypoints, return sampled track + stats for UI
+  ipcMain.handle('geo:preview', (_e, wps) => {
+    try {
+      const track = geodesy.buildTrack(wps || [], 10);
+      let totalDist = 0, totalTime = 0;
+      for (let i = 0; i < (wps || []).length - 1; i++) {
+        totalDist += geodesy.distanceMeters(wps[i].lat, wps[i].lon, wps[i + 1].lat, wps[i + 1].lon);
+      }
+      return { ok: true, points: track, totalDistM: totalDist, estTimeSec: totalTime, wpCount: (wps || []).length };
+    } catch (e) { return { ok: false, error: e.message }; }
+  });
+
+  ipcMain.handle('app:info', () => ({
+    name: 'GNSS Forge',
+    version: require(path.join(__dirname, '..', '..', 'package.json')).version,
+    tools: devices.TOOLS,
+    cacheDir: ephemeris.CACHE_DIR,
+  }));
+}
+
+module.exports = { register, orch, victim, send, log };
