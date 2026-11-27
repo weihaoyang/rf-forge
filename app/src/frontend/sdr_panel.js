@@ -234,6 +234,7 @@
       const btn = $('scan-run');
       btn.textContent = '开始扫描';
       btn.classList.remove('on');
+      if (p.error) note('scan-note', p.error);
       const alerts = (p.results || []).filter((r) => r.db >= (p.threshold ?? scanState.threshold)).sort((a, b) => b.db - a.db);
       const box = $('scan-alerts');
       box.innerHTML = '';

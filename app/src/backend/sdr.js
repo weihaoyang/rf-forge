@@ -3,9 +3,17 @@
 //   radio    : FM (quadrature discriminator) or AM (envelope) -> 48 kHz audio
 // No external software (SoapySDR / GNU Radio) required.
 'use strict';
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+
+/** true if the PlutoSDR IIO interface is physically connected right now */
+function plutoPresent() {
+  return new Promise((resolve) => {
+    execFile('pnputil', ['/enum-devices', '/connected', '/deviceid', 'USB\\VID_0456&PID_B673&MI_05'],
+      { windowsHide: true, timeout: 8000 }, (_err, out) => resolve(/MI_05/i.test(out || '')));
+  });
+}
 
 const IIO_DIR = 'F:\\pluto\\deps\\libiio\\Windows-MinGW-W64';
 const ATTR_EXE = path.join(IIO_DIR, 'iio_attr.exe');
@@ -135,6 +143,9 @@ class SdrEngine {
     if (freq < 70e6 || freq > 3800e6) {
       return { ok: false, error: `频率 ${(freq / 1e6).toFixed(3)} MHz 超出 PlutoSDR 范围（70–3800 MHz）` };
     }
+    if (!(await plutoPresent())) {
+      return { ok: false, error: 'PlutoSDR 未连接（USB 掉线）— 请重新插拔 USB 后再试' };
+    }
     const bw = Math.min(rate, 20e6);
     this.onLog(`[sdr] 配置: ${(freq / 1e6).toFixed(3)} MHz, ${(rate / 1e6).toFixed(2)} MSPS, 增益 ${gain} dB, 模式 ${mode}`);
     await runAttr('ad9361-phy', 'altvoltage0', 'frequency', Math.round(freq));
@@ -188,8 +199,12 @@ class SdrEngine {
     this.proc.on('error', (e) => this.onLog('[sdr] 启动失败: ' + e.message));
     this.proc.on('exit', (code) => {
       const wasRunning = !!this.proc;
+      const hadData = this._dataSeen;
       this.proc = null;
       if (wasRunning) this.onLog('[sdr] 接收进程退出 code=' + code);
+      if (wasRunning && !hadData) {
+        this.onError('接收失败：Pluto 无数据（可能已从 USB 掉线，请重新插拔后重试）');
+      }
     });
     return { ok: true, cfg: this.cfg, audioRate: AUDIO_RATE };
   }
@@ -408,6 +423,9 @@ class SdrEngine {
   async startScan(cfg = {}) {
     if (this._scan) return { ok: false, error: '扫描进行中' };
     await this.close();
+    if (!(await plutoPresent())) {
+      return { ok: false, error: 'PlutoSDR 未连接（USB 掉线）— 请重新插拔 USB 后再试' };
+    }
     const start = Math.round(Number(cfg.start) || 2400e6);
     const stop = Math.round(Number(cfg.stop) || 2500e6);
     const step = Math.max(1e5, Math.round(Number(cfg.step) || 5e6));
@@ -429,10 +447,21 @@ class SdrEngine {
     if (!sc) return;
     const total = Math.floor((sc.stop - sc.start) / sc.step) + 1;
     let idx = 0;
+    let emptySteps = 0;
     for (let f = sc.start; f <= sc.stop && this._scan === sc && sc.active; f += sc.step) {
       await runAttr('ad9361-phy', 'altvoltage0', 'frequency', Math.round(f));
       sc.acc.fill(-200); sc.n = 0;
       await sleep(sc.dwell);
+      if (sc.n === 0) {
+        if (++emptySteps > 4) {
+          this.onScan({ done: true, results: sc.results, threshold: sc.threshold, error: '扫描中止：无数据（Pluto 可能已从 USB 掉线）' });
+          this._scan = null;
+          await this.close();
+          return;
+        }
+      } else {
+        emptySteps = 0;
+      }
       const nBins = sc.acc.length;
       const dcLo = Math.floor(nBins * 0.475), dcHi = Math.ceil(nBins * 0.525);
       let peak = -200, sum = 0, cnt = 0;
@@ -463,6 +492,9 @@ class SdrEngine {
   async recordStart(cfg = {}) {
     if (this._rec) return { ok: false, error: '已在录制' };
     await this.close();
+    if (!(await plutoPresent())) {
+      return { ok: false, error: 'PlutoSDR 未连接（USB 掉线）— 请重新插拔 USB 后再试' };
+    }
     const freq = Math.round(Number(cfg.freq) || 100e6);
     const rate = 2.6e6; // must match pluto_tx.py playback rate
     const gain = Number.isFinite(Number(cfg.gain)) ? Number(cfg.gain) : 40;
