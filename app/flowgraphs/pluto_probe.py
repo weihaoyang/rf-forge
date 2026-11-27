@@ -53,9 +53,12 @@ def main():
     n = min(65536, data.size)
     w = np.hanning(n).astype(np.float32)
     spec = np.abs(np.fft.fftshift(np.fft.fft(data[:n] * w)))
-    db = 20 * np.log10(spec / (2048.0 * n / 4.0) + 1e-12)
+    # gr-soapy delivers normalized float samples (full scale = 1.0), so a
+    # full-scale tone lands at |X| ~ n/2 (Hann coherent gain included).
+    db = 20 * np.log10(spec / (n / 2.0) + 1e-12)
+    rms = float(np.sqrt(np.mean(np.abs(data[:n]) ** 2)))
     print(f'freq={freq/1e6:.3f} MHz rate={rate/1e6:.2f} MSPS gain={gain:.0f} dB', flush=True)
-    print(f'samples={data.size} peak={db.max():.1f} dBFS median={np.median(db):.1f} dBFS', flush=True)
+    print(f'samples={data.size} rms={20*np.log10(rms+1e-12):.1f} dB  peak={db.max():.1f} dB (相对电平)', flush=True)
     return 0
 
 
