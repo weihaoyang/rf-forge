@@ -34,23 +34,35 @@ const COMPONENTS = [
   },
   {
     id: 'gnuradio-runtime', name: 'GNU Radio 运行时', group: 'GNU Radio',
-    desc: '便携 GNU Radio 3.10 + SoapySDR + PlutoSDR 模块（conda-forge），独立进程调用',
-    kind: 'conda', sizeMB: 1300,
-    packages: ['gnuradio', 'gnuradio-soapy', 'soapysdr', 'soapysdr-module-plutosdr'],
-    exeNames: [],
+    desc: 'GNU Radio 3.10 + SoapySDR + PlutoSDR 模块（radioconda），独立进程调用',
+    repo: 'radioconda/radioconda-installer', asset: /Windows-x86_64\.exe$/i,
+    kind: 'installer', sizeMB: 600, exeNames: [],
   },
 ];
+
+// note: radioconda's installer (/D=) rolls back on this platform, so it is
+// installed to its default per-user location and detected from there.
+const USER_RUNTIME = path.join(process.env.USERPROFILE || '', 'radioconda');
+
+function runtimeCandidates() { return [RUNTIME_DIR, USER_RUNTIME]; }
+
+function activeRuntime() {
+  for (const d of runtimeCandidates()) {
+    try { if (fs.existsSync(path.join(d, 'python.exe'))) return d; } catch {}
+  }
+  return null;
+}
 
 const MICROMAMBA_URL = 'https://micro.mamba.pm/api/micromamba/win-64/latest';
 
 /** runtime env vars: bundled DLLs first (GNU Radio / Soapy / Pluto modules) */
 function runtimeEnv(extraPath) {
-  const rt = RUNTIME_DIR;
+  const rt = activeRuntime() || RUNTIME_DIR;
   const parts = [
     extraPath,
     rt,
     path.join(rt, 'Library', 'bin'),
-    rt ? path.join(rt, 'Scripts') : null,
+    path.join(rt, 'Scripts'),
   ].filter(Boolean);
   return { ...process.env, PATH: parts.join(path.delimiter) + path.delimiter + (process.env.PATH || '') };
 }
@@ -84,18 +96,21 @@ function markerOf(id) { return path.join(VENDOR, id + '.installed.json'); }
 
 function findIn(dir, names, depth = 6) {
   if (!dir || !fs.existsSync(dir) || !names || !names.length) return null;
-  const stack = [{ d: dir, lvl: 0 }];
   const lower = names.map((n) => n.toLowerCase());
-  while (stack.length) {
-    const { d, lvl } = stack.pop();
-    let entries;
-    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
-    for (const e of entries) {
-      const p = path.join(d, e.name);
-      if (e.isDirectory()) {
-        if (lvl < depth) stack.push({ d: p, lvl: lvl + 1 });
-      } else if (lower.includes(e.name.toLowerCase())) {
-        return p;
+  // honor the caller's preference order (e.g. satdump.exe before satdump-ui.exe)
+  for (const want of lower) {
+    const stack = [{ d: dir, lvl: 0 }];
+    while (stack.length) {
+      const { d, lvl } = stack.pop();
+      let entries;
+      try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
+      for (const e of entries) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) {
+          if (lvl < depth) stack.push({ d: p, lvl: lvl + 1 });
+        } else if (e.name.toLowerCase() === want) {
+          return p;
+        }
       }
     }
   }
@@ -104,12 +119,13 @@ function findIn(dir, names, depth = 6) {
 
 /** search the bundled vendor tree for a tool executable */
 function findVendorExe(toolId, exeNames) {
+  const rt = activeRuntime();
   const cands = [
     path.join(TOOLS_DIR, toolId),
-    path.join(RUNTIME_DIR, 'Scripts'),
-    path.join(RUNTIME_DIR, 'Library', 'bin'),
-    RUNTIME_DIR,
-  ];
+    rt ? path.join(rt, 'Scripts') : null,
+    rt ? path.join(rt, 'Library', 'bin') : null,
+    rt,
+  ].filter(Boolean);
   for (const d of cands) {
     const p = findIn(d, exeNames, 4);
     if (p) return p;
@@ -117,10 +133,10 @@ function findVendorExe(toolId, exeNames) {
   return null;
 }
 
-/** bundled GNU Radio / conda python, if installed */
+/** bundled GNU Radio / conda python, if installed (portable or per-user) */
 function vendorPython() {
-  const py = path.join(RUNTIME_DIR, 'python.exe');
-  return fs.existsSync(py) ? py : null;
+  const rt = activeRuntime();
+  return rt ? path.join(rt, 'python.exe') : null;
 }
 
 function detect() {
@@ -231,26 +247,21 @@ async function install(id) {
     onProgress({ id, phase: 'done', pct: 100 });
     return { ok: true, path: bin, version: asset.tag };
   }
-  // conda env via micromamba (reliable, scriptable, resumable)
-  const mm = await ensureMicromamba(id);
-  onProgress({ id, phase: 'install', pct: 0, text: '创建 conda 环境…' });
-  fs.mkdirSync(path.join(VENDOR, 'mamba'), { recursive: true });
-  let lastLine = '';
-  const r = await runCmd(mm, ['create', '-y', '-p', RUNTIME_DIR, '-c', 'conda-forge', '--override-channels', ...c.packages], {
-    env: { ...process.env, MAMBA_ROOT_PREFIX: path.join(VENDOR, 'mamba') },
-    onLine: (chunk) => {
-      const lines = chunk.split(/[\r\n]+/).map((s) => s.trim()).filter(Boolean);
-      if (lines.length) {
-        lastLine = lines[lines.length - 1].slice(0, 160);
-        onProgress({ id, phase: 'install-log', text: lastLine });
-      }
-    },
-  });
-  if (r.code !== 0) return { ok: false, error: 'conda 安装失败：' + lastLine + ' ' + (r.out || '').slice(-300) };
+  // installer (radioconda): silent install to its DEFAULT per-user location.
+  // (/D=<dir> rolls back on this platform, so no target dir is passed.)
+  const asset = await resolveAsset(c);
+  const dlPath = path.join(DL_DIR, asset.name);
+  onProgress({ id, phase: 'prepare', total: asset.size, bytes: 0, version: asset.tag });
+  if (!fs.existsSync(dlPath) || fs.statSync(dlPath).size !== asset.size) {
+    await download(asset.url, dlPath, id);
+  }
+  onProgress({ id, phase: 'install', pct: 0, text: '运行 GNR 安装器…' });
+  const r = await runCmd(dlPath, ['/S']);
+  if (r.code !== 0) return { ok: false, error: '安装器退出码 ' + r.code + ' ' + (r.out || '').slice(-200) };
   const py = vendorPython();
-  if (!py) return { ok: false, error: '安装完成但未找到 python.exe' };
+  if (!py) return { ok: false, error: '安装器结束但未找到 python.exe' };
   const ver = await runCmd(py, ['-c', 'from gnuradio import gr; print(gr.version())'], { env: runtimeEnv() });
-  const version = (ver.out || '').trim().split(/\r?\n/).pop() || 'conda-forge';
+  const version = (ver.out || '').trim().split(/\r?\n/).pop() || asset.tag;
   fs.writeFileSync(markerOf(id), JSON.stringify({ id, version, bin: py, installedAt: new Date().toISOString() }, null, 1));
   onProgress({ id, phase: 'done', pct: 100, version });
   return { ok: true, path: py, version };
@@ -261,8 +272,14 @@ async function remove(id) {
   if (!c) return { ok: false, error: '未知组件' };
   try { fs.rmSync(markerOf(id), { force: true }); } catch {}
   try {
-    if (c.kind === 'zip') fs.rmSync(path.join(TOOLS_DIR, id), { recursive: true, force: true });
-    else fs.rmSync(RUNTIME_DIR, { recursive: true, force: true });
+    if (c.kind === 'zip') {
+      fs.rmSync(path.join(TOOLS_DIR, id), { recursive: true, force: true });
+    } else {
+      const rt = activeRuntime();
+      const uninst = rt ? path.join(rt, 'Uninstall-radioconda.exe') : null;
+      if (uninst && fs.existsSync(uninst)) await new Promise((res) => { const p = spawn(uninst, ['/S'], { windowsHide: true }); p.on('exit', res); setTimeout(res, 120000); });
+      else if (rt) fs.rmSync(rt, { recursive: true, force: true });
+    }
   } catch (e) { return { ok: false, error: e.message }; }
   return { ok: true };
 }

@@ -18,11 +18,24 @@ DEV = 'driver=plutosdr,uri=usb:'
 class probe(gr.top_block):
     def __init__(self):
         gr.top_block.__init__(self)
-        self.src = soapy.source(DEV, 'fc32', 1, '', freq, rate, '', [''])
+        # gr-soapy API: newer builds tune/set-rate after construction,
+        # older ones take center_freq/samp_rate positionally - support both.
         try:
-            self.src.set_gain(0, 'RF', gain)
-        except Exception as e:  # gain key name varies by module version
-            print('[warn] set_gain:', e, flush=True)
+            self.src = soapy.source(DEV, 'fc32', 1, '', '', [''], [''])
+            self.src.set_sample_rate(0, rate)
+            self.src.set_frequency(0, freq)
+        except TypeError:
+            self.src = soapy.source(DEV, 'fc32', 1, '', freq, rate, '', [''])
+        for key in ('RF', 'LNA'):
+            try:
+                self.src.set_gain(0, key, gain)
+                break
+            except Exception:
+                continue
+        try:
+            self.src.set_bandwidth(0, rate * 0.8)
+        except Exception:
+            pass
         self.snk = blocks.vector_sink_c()
         self.connect(self.src, self.snk)
 

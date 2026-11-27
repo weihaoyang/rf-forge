@@ -152,17 +152,32 @@ const VENDOR_ID = {
 function detect() {
   const vid = (id) => VENDOR_ID[id] || id;
   return CLI.map((t) => {
-    // bundled vendor tree wins over PATH (portable, self-contained install)
-    let p = envMgr.findVendorExe(vid(t.id), t.exe) || findExe(t.exe);
-    let installed = !!p;
+    let p = null, installed = false;
+    // python-module tools run through the bundled interpreter (scripts, -c),
+    // while the GUI entry point is exposed separately as launchPath
+    const vpy = t.pyModule ? envMgr.vendorPython() : null;
+    if (vpy && hasPyModule(t.pyModule, vpy)) {
+      p = vpy; installed = true;
+    } else {
+      p = envMgr.findVendorExe(vid(t.id), t.exe) || findExe(t.exe);
+      installed = !!p;
+      if (!installed && t.pyModule && hasPyModule(t.pyModule)) { installed = true; p = 'python -m ' + t.pyModule; }
+    }
     let launchPath = null;
     if (t.gui && t.launchExe) {
       launchPath = envMgr.findVendorExe(vid(t.id), [t.launchExe]) || findExe([t.launchExe]);
     }
-    if (!installed && t.pyModule) {
-      const vpy = envMgr.vendorPython();
-      if (vpy && hasPyModule(t.pyModule, vpy)) { installed = true; p = vpy; }
-      else if (hasPyModule(t.pyModule)) { installed = true; p = 'python -m ' + t.pyModule; }
+    // ship ready-to-run example flowgraphs with the GNU Radio entry
+    if (t.id === 'gnuradio') {
+      const fg = path.join(__dirname, '..', '..', 'flowgraphs');
+      t = {
+        ...t,
+        presets: [
+          ...(t.presets || []),
+          { name: '示例流图（自检）', args: `"${path.join(fg, 'test_hello.py')}"` },
+          { name: 'Pluto 频谱探测', args: `"${path.join(fg, 'pluto_probe.py')}" 1090e6 2.4e6 40` },
+        ],
+      };
     }
     return { ...t, path: p, installed, launchPath };
   });
@@ -184,7 +199,8 @@ function run(id, args, send) {
   let child;
   try {
     // bundled runtime needs its DLL dirs on PATH (GNU Radio / Soapy / Pluto)
-    const env = det.path && /vendor[\\/]runtime/i.test(det.path) ? envMgr.runtimeEnv() : process.env;
+    const isRtPy = det.path && envMgr.vendorPython() === det.path;
+    const env = isRtPy ? envMgr.runtimeEnv() : process.env;
     child = spawn(cmd, argv, { windowsHide: true, cwd: process.cwd(), env });
   } catch (e) { return { ok: false, error: e.message }; }
   running.set(id, child);
