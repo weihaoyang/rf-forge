@@ -31,8 +31,6 @@ function fft(re, im) {
   }
 }
 
-function binHz(i, rate) { return i * rate / N; }
-
 function analyze(buf, opts = {}) {
   const rate = Number(opts.rate) || 2600000;
   const chBw = Number(opts.bandwidth) || rate * 0.05;

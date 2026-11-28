@@ -1,7 +1,7 @@
 // shell.js - workbench shell: left rail + view switching + leave hooks
 'use strict';
 window.Shell = (() => {
-  const VIEWS = ['tools', 'gps', 'spec', 'radio', 'scan', 'rec', 'selftest', 'siggen', 'iqview', 'droneid', 'df', 'dmr', 'constellation', 'measure', 'sigmf', 'ssb', 'dcs', 'aprs', 'rtty', 'dtmf', 'pulse', 'pocsag', 'morse', 'lora', 'iqconv', 'acars', 'rds', 'fir', 'env', 'runner'];
+  const VIEWS = ['tools', 'gps', 'spec', 'radio', 'scan', 'rec', 'selftest', 'siggen', 'iqview', 'droneid', 'df', 'dmr', 'constellation', 'measure', 'sigmf', 'ssb', 'dcs', 'aprs', 'rtty', 'dtmf', 'pulse', 'pocsag', 'morse', 'lora', 'iqconv', 'acars', 'rds', 'fir', 'ais', 'env', 'runner'];
   const leaveHooks = [];
   let current = 'tools';
 

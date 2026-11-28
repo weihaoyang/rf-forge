@@ -23,7 +23,7 @@ function createWindow() {
   });
   win.loadFile(path.join(__dirname, 'src', 'frontend', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url);
+    if (/^https?:\/\//i.test(String(url))) shell.openExternal(url);
     return { action: 'deny' };
   });
   win.on('closed', () => { win = null; });

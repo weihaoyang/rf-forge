@@ -3,6 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const F = window.forge;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n2 = (v, d = 1) => (Number.isFinite(+v) ? (+v).toFixed(d) : '—');
   const now = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
   const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
@@ -14,8 +15,10 @@
   function prep(c) {
     if (!c) return null;
     const dpr = window.devicePixelRatio || 1;
-    const w = c.clientWidth || 600, h = c.clientHeight || 160;
-    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const rect = c.getBoundingClientRect();
+    const w = rect.width || c.clientWidth || 600, h = rect.height || c.clientHeight || 160;
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
     const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     return { ctx, w, h };
   }
@@ -48,15 +51,20 @@
         box.appendChild(d);
       }
     }
+    let flashTimers = [];
     function flash(keys) {
+      flashTimers.forEach(clearTimeout); flashTimers = [];
       document.querySelectorAll('#dtmf-keypad .dtmf-key').forEach((x) => x.classList.remove('on'));
       let i = 0;
       const tick = () => {
         if (i >= keys.length) return;
         const k = keys[i++];
         const el = [...document.querySelectorAll('#dtmf-keypad .dtmf-key')].find((x) => x.dataset.key === k);
-        if (el) { el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 260); }
-        setTimeout(tick, 340);
+        if (el) {
+          el.classList.add('on');
+          flashTimers.push(setTimeout(() => el.classList.remove('on'), 260));
+        }
+        flashTimers.push(setTimeout(tick, 340));
       };
       tick();
     }
@@ -214,7 +222,7 @@
       const tb = $('ps-table').querySelector('tbody'); tb.innerHTML = '';
       r.messages.forEach((m, i) => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${i + 1}</td><td>${m.address}</td><td>${m.function}</td><td>${m.text}</td>`;
+        tr.innerHTML = `<td>${i + 1}</td><td>${esc(m.address)}</td><td>${esc(m.function)}</td><td>${esc(m.text)}</td>`;
         tb.appendChild(tr);
       });
       log('ps-log', `${r.file || '合成'} → ${r.note}${r.messages.length ? '：' + r.messages.map((m) => m.text).join(' / ') : ''}`);

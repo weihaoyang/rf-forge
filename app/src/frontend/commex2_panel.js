@@ -14,8 +14,10 @@
   function prep(c) {
     if (!c) return null;
     const dpr = window.devicePixelRatio || 1;
-    const w = c.clientWidth || 600, h = c.clientHeight || 160;
-    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const rect = c.getBoundingClientRect();
+    const w = rect.width || c.clientWidth || 600, h = rect.height || c.clientHeight || 160;
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
     const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     return { ctx, w, h };
   }
@@ -92,11 +94,11 @@
       const { ctx, w, h } = p;
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); grid(ctx, w, h, 12, 4);
       if (!d || !d.length) { ctx.fillStyle = '#878d98'; ctx.font = '11px monospace'; ctx.fillText('(无频谱数据)', 12, 22); return; }
-      let mn = Math.min(...d), mx = Math.max(...d); if (mx - mn < 1) mx = mn + 1;
+      let mn = d.reduce((x, y) => Math.min(x, y), Infinity), mx = d.reduce((x, y) => Math.max(x, y), -Infinity); if (mx - mn < 1) mx = mn + 1;
       ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.2; ctx.beginPath();
       for (let i = 0; i < d.length; i++) { const x = i / (d.length - 1) * w; const y = h - (d[i] - mn) / (mx - mn) * (h - 20) - 10; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
       ctx.stroke();
-      const pk = d.indexOf(Math.max(...d));
+      const pk = d.indexOf(d.reduce((x, y) => Math.max(x, y), -Infinity));
       ctx.strokeStyle = '#0a7f5e'; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(w * pk / (d.length - 1), 0); ctx.lineTo(w * pk / (d.length - 1), h); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#5b6675'; ctx.font = '10px monospace'; ctx.fillText(`峰值 bin ${pk}`, Math.min(w - 70, w * pk / (d.length - 1) + 4), 14);
       ctx.fillStyle = '#878d98'; ctx.fillText('bin 0 → N-1', 6, h - 4);
@@ -117,8 +119,9 @@
       (r.symbols || []).forEach((v, i) => {
         const d = document.createElement('div'); d.className = 'code-cell';
         d.textContent = String(v);
-        const isPre = i < r.preamble + (r.preambleAt || 0);
-        const isData = i >= (r.preambleAt || 0) + r.preamble + 4;
+        const preAt = r.preambleAt || 0;
+        const isPre = i >= preAt && i < preAt + r.preamble;
+        const isData = i >= preAt + r.preamble + 4;
         d.style.background = isData ? 'var(--accent)' : isPre ? 'var(--accent-bg)' : 'var(--blue-bg)';
         d.style.color = isData ? '#fff' : '';
         box.appendChild(d);
@@ -169,7 +172,7 @@
     }
     async function selftest() {
       const r = await F.invoke('iqconv:selftest');
-      set('ic-st-err', r.ok ? `0 / ${r.maxErr} 样本` : '失败');
+      set('ic-st-err', r.ok ? `${r.maxErr} LSB（${r.samples} 样本）` : '失败');
       set('ic-note', r.ok ? `往返自测通过：100 样本 · ${r.cf32Bytes} B · 最大误差 ${r.maxErr}` : '往返自测失败');
       log('ic-log', `cs16→cf32→cs16 往返：${r.ok ? '通过' : '失败'}，最大误差 ${r.maxErr}`);
     }

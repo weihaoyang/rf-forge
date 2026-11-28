@@ -27,6 +27,7 @@ const iqconvert = require('../app/src/backend/iqconvert');
 const acars = require('../app/src/backend/acars');
 const rds = require('../app/src/backend/rds');
 const firdesign = require('../app/src/backend/firdesign');
+const ais = require('../app/src/backend/ais');
 
 test('DF phase interferometry resolves synthetic 35 degrees', () => {
   const r = df.selftest();
@@ -203,4 +204,19 @@ test('FIR windowed-sinc lowpass has flat passband and deep stopband', () => {
   assert.ok(r.passDb > -3, `pass=${r.passDb}`);
   assert.ok(r.stopDb < -30, `stop=${r.stopDb}`);
   assert.equal(r.coefficients.length, 65);
+});
+
+test('AIS FSK decode recovers MMSI and position with valid CRC', () => {
+  const r = ais.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.messages.length, 1);
+  assert.equal(r.messages[0].crcOk, true);
+  assert.equal(r.messages[0].mmsi, '123456789');
+  assert.ok(Math.abs(r.messages[0].latitude - 31.2304) < 0.001);
+});
+
+test('APRS position decoder handles southern hemisphere', () => {
+  const r = aprs.selftestSouth();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.got.lat < 0 && r.got.lon > 0);
 });

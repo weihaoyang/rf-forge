@@ -61,7 +61,8 @@ function analyze(buf, opts = {}) {
   const widths = pulses.map((p) => p.widthUs);
   const stats = (a) => a.length ? {
     mean: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2),
-    min: +Math.min(...a).toFixed(2), max: +Math.max(...a).toFixed(2),
+    min: +a.reduce((x, y) => Math.min(x, y), Infinity).toFixed(2),
+    max: +a.reduce((x, y) => Math.max(x, y), -Infinity).toFixed(2),
   } : { mean: 0, min: 0, max: 0 };
 
   // envelope trace decimated to ~400 points for plotting

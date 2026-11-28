@@ -3,14 +3,18 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const F = window.forge;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   const num = (v, d) => (Number.isFinite(+v) ? (+v).toFixed(d == null ? 1 : d) : '—');
 
   function prepCanvas(c) {
     if (!c) return null;
     const dpr = window.devicePixelRatio || 1;
-    const w = c.clientWidth || 900, h = c.clientHeight || 300;
-    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+    // CSS pins the layout size; only rebuild the bitmap when it actually changes
+    const rect = c.getBoundingClientRect();
+    const w = rect.width || c.clientWidth || 900, h = rect.height || c.clientHeight || 300;
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -153,7 +157,7 @@
     if (!list.length) { box.innerHTML = '<div class="al">（暂无 SigMF 文件）</div>'; return; }
     for (const m of list) {
       const row = document.createElement('div'); row.className = 'al';
-      row.innerHTML = `<span>${m.name}</span><span>${((m.sampleRate || 0) / 1e6).toFixed(2)} MSPS · ${((m.frequency || 0) / 1e6).toFixed(3)} MHz · ${(m.bytes / 1e6).toFixed(1)} MB</span>`;
+      row.innerHTML = `<span>${esc(m.name)}</span><span>${((m.sampleRate || 0) / 1e6).toFixed(2)} MSPS · ${((m.frequency || 0) / 1e6).toFixed(3)} MHz · ${(m.bytes / 1e6).toFixed(1)} MB</span>`;
       row.onclick = async () => { let r; try { r = await F.invoke('sigmf:read', { name: m.name }); } catch (e) { r = { ok: false, error: e.message }; } showSigmf(r); };
       box.appendChild(row);
     }

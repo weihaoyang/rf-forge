@@ -3,6 +3,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const F = window.forge;
+  // decoded radio text is untrusted data: escape before inserting into HTML
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n2 = (v, d = 1) => (Number.isFinite(+v) ? (+v).toFixed(d) : '—');
   const now = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
 
@@ -15,10 +17,10 @@
   function prep(c) {
     if (!c) return null;
     const dpr = window.devicePixelRatio || 1;
-    const w = c.clientWidth || 600, h = c.clientHeight || 160;
-    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
-      c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-    }
+    const rect = c.getBoundingClientRect();
+    const w = rect.width || c.clientWidth || 600, h = rect.height || c.clientHeight || 160;
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
     const ctx = c.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
@@ -155,6 +157,7 @@
         gain: parseInt($('ssb-gain').value, 10) || 45,
         mode, bfo: parseFloat($('ssb-bfo').value) || 0,
         bandwidth: parseFloat($('ssb-bw').value) || 2800,
+        agc: $('ssb-agc').checked,
       };
       const r = await F.invoke('sdr:open', cfg);
       if (!r.ok) { log('ssb-log', '启动失败：' + r.error); setText('ssb-st-state', '失败'); return; }
@@ -164,7 +167,7 @@
       setText('ssb-st-freq', `${n2(cfg.freq / 1e6, 3)} MHz / ${n2(cfg.rate / 1e6, 2)} MSPS`);
       setText('ssb-st-mode', `${mode.toUpperCase()} / ${cfg.bfo} Hz`);
       setText('ssb-st-bw', `${cfg.bandwidth} Hz / ${cfg.gain} dB`);
-      setText('ssb-st-agc', `${$('ssb-agc').checked ? '开' : '关'} / ${$('ssb-notch').checked ? $('ssb-notchf').value + ' Hz' : '关'}`);
+      setText('ssb-st-agc', `${cfg.agc ? '开' : '关'} / 无陷波`);
       log('ssb-log', `接收启动 ${n2(cfg.freq / 1e6, 3)} MHz ${mode.toUpperCase()} BFO ${cfg.bfo} Hz BW ${cfg.bandwidth} Hz`);
     }
     async function stop() {
@@ -234,7 +237,7 @@
       setText('dcs-st-conf', d ? n2(d.confidence * 100, 0) + ' %' : '—');
       setText('dcs-st-ctcss', c ? `${c.tone} Hz / ${n2(c.ratio, 0)}×` : '—');
       setText('dcs-st-rate', r.rate ? `${n2(r.rate / 1e6, 2)} MSPS / ${n2(r.duration || 0, 1)} s` : '—');
-      setText('dcs-st-sub', `${$('dcs-fc').value} Hz / ${$('dcs-baud').value} baud`);
+      setText('dcs-st-sub', `${r.fc || $('dcs-fc').value} Hz / ${r.baud || $('dcs-baud').value} baud`);
       setText('dcs-st-file', r.file || (r.queried ? '合成 ' + r.queried : '合成自测'));
       setText('dcs-st-state', r.ok ? '完成' : '失败');
       drawConf(d);
@@ -262,7 +265,11 @@
     async function run() {
       const name = $('dcs-file').value;
       if (!name) { setText('dcs-note', '请先生成 WAV 录音（GNU Radio FM 录音预设）'); return; }
-      const r = await F.invoke('dcs:analyze', { name });
+      const r = await F.invoke('dcs:analyze', {
+        name,
+        fc: parseFloat($('dcs-fc').value) || 67.25,
+        baud: parseFloat($('dcs-baud').value) || 300,
+      });
       show(r);
     }
     async function selftest() { show(await F.invoke('dcs:selftest')); }
@@ -302,7 +309,7 @@
       packets.forEach((p, i) => {
         const tr = document.createElement('tr');
         const pos = p.parsed && p.parsed.position ? p.parsed.position : (p.info || '').slice(0, 30);
-        tr.innerHTML = `<td>${now()}</td><td>${p.src || '—'}</td><td>${p.dst || '—'}</td><td>${p.parsed ? p.parsed.type : '—'}</td><td>${p.parsed ? p.parsed.symbol || '—' : '—'}</td><td class="info">${pos}</td>`;
+        tr.innerHTML = `<td>${now()}</td><td>${esc(p.src)}</td><td>${esc(p.dst)}</td><td>${esc(p.parsed ? p.parsed.type : '')}</td><td>${esc(p.parsed ? p.parsed.symbol : '')}</td><td class="info">${esc(pos)}</td>`;
         tr.onclick = () => select(i);
         tbody.appendChild(tr);
       });
@@ -311,7 +318,7 @@
       const box = $('aprs-stations'); box.innerHTML = '';
       for (const [call, n] of stations) {
         const d = document.createElement('div'); d.className = 'al';
-        d.innerHTML = `<span>${call}</span><b>${n} 帧</b>`;
+        d.innerHTML = `<span>${esc(call)}</span><b>${n} 帧</b>`;
         box.appendChild(d);
       }
       if (packets.length) select(0);
@@ -376,7 +383,7 @@
       const { ctx, w, h } = p;
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); grid(ctx, w, h, 8, 4);
       if (!d.length) { ctx.fillStyle = '#878d98'; ctx.font = '11px monospace'; ctx.fillText('(无调谐数据)', 12, 22); return; }
-      let mn = Math.min(...d), mx = Math.max(...d); if (mx - mn < 1) mx = mn + 1;
+      let mn = d.reduce((x, y) => Math.min(x, y), Infinity), mx = d.reduce((x, y) => Math.max(x, y), -Infinity); if (mx - mn < 1) mx = mn + 1;
       ctx.strokeStyle = '#2563eb'; ctx.lineWidth = 1.3; ctx.beginPath();
       for (let i = 0; i < d.length; i++) {
         const x = i / (d.length - 1) * w, y = h - (d[i] - mn) / (mx - mn) * (h - 20) - 10;
@@ -436,8 +443,7 @@
       if (e.detail === 'aprs') await fillWav('aprs-file');
       if (e.detail === 'rtty') await fillWav('rtty-file');
     });
-    window.addEventListener('view:hide', () => {
-      if (window.Shell && window.Shell.get() !== 'ssb') { /* audio stream stops via sdr close by other views */ }
-    });
+    // leaving the view must release the Pluto RX stream (same rule as sdr_panel.js)
+    window.Shell.onLeave((from, to) => { if (from === 'ssb' && to !== 'ssb' && running) stop(); });
   });
 })();

@@ -2,6 +2,7 @@
 'use strict';
 const { ipcMain, shell } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const devices = require('./devices');
 const { SdrEngine } = require('./sdr');
 const toolCatalog = require('./tools');
@@ -28,12 +29,12 @@ const iqconvert = require('./iqconvert');
 const acars = require('./acars');
 const rds = require('./rds');
 const firdesign = require('./firdesign');
+const ais = require('./ais');
 const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
 const { Orchestrator } = require('./orchestrator');
 const { VictimMonitor } = require('./victim');
-const { nmea: nmeaGen } = (() => { try { return { nmea: require('./nmea') }; } catch { return { nmea: null }; } })();
 
 let winRef = null;
 const send = (channel, payload) => { if (winRef && !winRef.isDestroyed()) winRef.send(channel, payload); };
@@ -70,7 +71,12 @@ function register(win) {
   ipcMain.handle('pluto:check', async () => devices.plutoIioStatus());
 
   // GNSS TX and the SDR RX share the Pluto's USB link: free the RX stream first
-  ipcMain.handle('forge:start', async (_e, params) => { try { await sdr.close(); } catch {} return orch.start(params || {}); });
+  ipcMain.handle('forge:start', async (_e, params) => {
+    // TX paths share one USB link: never let IQ replay transmit at the same time
+    if (sdr.status().tx) return { ok: false, error: '请先停止 IQ 重放再启动欺骗' };
+    try { await sdr.close(); } catch {}
+    return orch.start(params || {});
+  });
   ipcMain.handle('forge:stop', async (_e, opts) => orch.stop(opts || {}));
   ipcMain.handle('forge:status', () => orch.status());
 
@@ -126,9 +132,9 @@ function register(win) {
   // ---- SSB / DCS / APRS / RTTY communication decoders ----
   ipcMain.handle('ssb:selftest', () => ssb.selftest());
   ipcMain.handle('wav:list', () => wav.list());
-  ipcMain.handle('dcs:analyze', (_e, p) => dcs.analyze(p && p.name));
+  ipcMain.handle('dcs:analyze', (_e, p) => dcs.analyze(p && p.name, p));
   ipcMain.handle('dcs:selftest', () => dcs.selftest());
-  ipcMain.handle('dcs:query', (_e, p) => dcs.queryCode(p && p.code));
+  ipcMain.handle('dcs:query', (_e, p) => dcs.queryCode(p && p.code, p));
   ipcMain.handle('aprs:analyze', (_e, p) => aprs.readWav(p && p.name));
   ipcMain.handle('aprs:selftest', () => aprs.selftest());
   ipcMain.handle('rtty:analyze', (_e, p) => rtty.decode(p && p.name, p));
@@ -154,6 +160,18 @@ function register(win) {
   ipcMain.handle('rds:selftest', () => rds.selftest());
   ipcMain.handle('fir:design', (_e, p) => firdesign.design(p || {}));
   ipcMain.handle('fir:selftest', () => firdesign.selftest());
+  ipcMain.handle('fir:apply', (_e, p) => {
+    const dir = path.join(__dirname, '..', '..', 'cache', 'sdr_rec');
+    const src = path.join(dir, path.basename(String((p && p.name) || '')));
+    if (!fs.existsSync(src)) return { ok: false, error: 'IQ 文件不存在' };
+    const r = firdesign.applyIq(fs.readFileSync(src), p || {});
+    if (!r.ok) return r;
+    const outName = path.basename(src, path.extname(src)) + '_fir.iq';
+    fs.writeFileSync(path.join(dir, outName), r.data);
+    return { ok: true, file: outName, samples: r.samples, taps: r.taps, bytes: r.data.length };
+  });
+  ipcMain.handle('ais:analyze', (_e, p) => ais.decode(p && p.name));
+  ipcMain.handle('ais:selftest', () => ais.selftest());
 
   // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
   ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {
@@ -205,6 +223,11 @@ function register(win) {
     return { ok: true };
   });
   ipcMain.handle('shell:launch', (_e, exe) => {
+    // only launch executables that the tool catalog itself detected
+    const wanted = path.basename(String(exe || '')).toLowerCase();
+    const allowed = toolCatalog.detect().map((t) => t.launchPath || t.path).filter(Boolean)
+      .map((p) => path.basename(String(p)).toLowerCase());
+    if (!wanted || !allowed.includes(wanted)) return { ok: false, error: '未授权的可执行文件' };
     try {
       const { spawn } = require('child_process');
       const p = spawn(String(exe), [], { detached: true, stdio: 'ignore', windowsHide: false });
@@ -226,7 +249,10 @@ function register(win) {
       const track = geodesy.buildTrack(wps || [], 10);
       let totalDist = 0, totalTime = 0;
       for (let i = 0; i < (wps || []).length - 1; i++) {
-        totalDist += geodesy.distanceMeters(wps[i].lat, wps[i].lon, wps[i + 1].lat, wps[i + 1].lon);
+        const d = geodesy.distanceMeters(wps[i].lat, wps[i].lon, wps[i + 1].lat, wps[i + 1].lon);
+        totalDist += d;
+        const kmh = Number(wps[i].speedKmh) || 50;
+        totalTime += d / (kmh / 3.6);
       }
       return { ok: true, points: track, totalDistM: totalDist, estTimeSec: totalTime, wpCount: (wps || []).length };
     } catch (e) { return { ok: false, error: e.message }; }

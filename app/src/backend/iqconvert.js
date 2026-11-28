@@ -49,24 +49,40 @@ function convert(buf, srcFmt, dstFmt) {
 function convertFile(name, srcFmt, dstFmt) {
   const base = path.basename(String(name || ''));
   const src = path.join(DIR, base);
+  if (!FORMATS[srcFmt] || !FORMATS[dstFmt]) return { ok: false, error: '未知格式' };
   if (!fs.existsSync(src)) return { ok: false, error: '文件不存在' };
-  const r = convert(fs.readFileSync(src), srcFmt, dstFmt);
-  if (!r.ok) return r;
+  const srcBytes = FORMATS[srcFmt].bytes;
+  const fileSize = fs.statSync(src).size;
+  const count = Math.floor(fileSize / srcBytes);
   const stem = base.replace(/\.(iq|i8|cf32|cf64|json)$/, '');
   const outName = stem + FORMATS[dstFmt].ext;
-  fs.writeFileSync(path.join(DIR, outName), r.data);
-  // carry over metadata sidecar
+  const outPath = path.join(DIR, outName);
+  // stream in bounded chunks so multi-GB IQ files never blow up memory
+  const CHUNK = 1 << 18; // 262144 complex samples
+  const inFd = fs.openSync(src, 'r'), outFd = fs.openSync(outPath, 'w');
+  let written = 0;
+  try {
+    for (let off = 0; off < count; off += CHUNK) {
+      const n = Math.min(CHUNK, count - off);
+      const buf = Buffer.allocUnsafe(n * srcBytes);
+      fs.readSync(inFd, buf, 0, buf.length, off * srcBytes);
+      const dst = writeSamples(readSamples(buf, srcFmt).samples, dstFmt);
+      fs.writeSync(outFd, dst, 0, dst.length, null);
+      written += dst.length;
+    }
+  } finally { fs.closeSync(inFd); fs.closeSync(outFd); }
+  // separate sidecar so the source recording's metadata is not overwritten
   const metaSrc = path.join(DIR, stem + '.json');
-  if (fs.existsSync(metaSrc) && outName !== stem + '.json') {
+  if (fs.existsSync(metaSrc)) {
     try {
       const meta = JSON.parse(fs.readFileSync(metaSrc, 'utf8'));
       meta.file = outName; meta.format = dstFmt;
-      fs.writeFileSync(path.join(DIR, outName.replace(/\.[^.]+$/, '.json')), JSON.stringify(meta, null, 1));
+      fs.writeFileSync(path.join(DIR, outName + '.json'), JSON.stringify(meta, null, 1));
     } catch {}
   }
   return {
-    ok: true, file: outName, count: r.count, bytes: r.data.length,
-    srcFmt, dstFmt, ratio: +(r.data.length / fs.statSync(src).size).toFixed(2),
+    ok: true, file: outName, count, bytes: written,
+    srcFmt, dstFmt, ratio: +(written / fileSize).toFixed(2),
   };
 }
 

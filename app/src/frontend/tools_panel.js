@@ -38,6 +38,7 @@
     { name: 'ACARS 自测', icon: '✈', builtin: 'acars', run: 'ac-selftest' },
     { name: 'RDS 自测', icon: '◉', builtin: 'rds', run: 'rd-selftest' },
     { name: 'FIR 自测', icon: '⌇', builtin: 'fir', run: 'fir-selftest' },
+    { name: 'AIS 自测', icon: '⚓', builtin: 'ais', run: 'ai-selftest' },
   ];
 
   function renderQuick() {
@@ -64,7 +65,11 @@
   window.addEventListener('tool:quick', (e) => {
     const { tool, preset } = e.detail;
     const t = cliTools.find((x) => x.id === tool && x.installed);
-    if (!t) return;
+    if (!t) {
+      const note = $('run-desc') || $('sdr-note');
+      if (note) note.textContent = `工具未安装：${tool} — 请到「环境」页安装后重试`;
+      return;
+    }
     openRunner(t);
     setTimeout(() => {
       const b = [...document.querySelectorAll('#run-presets button')].find((x) => x.textContent.includes(preset));
@@ -76,7 +81,7 @@
   // ---------------- catalog ----------------
   async function loadCatalog() {
     let cat = { builtin: [], cli: [] };
-    try { cat = await F.invoke('tools:catalog'); } catch (e) { console.log('catalog:', e); }
+    try { cat = await F.invoke('tools:catalog'); } catch (e) { /* leave empty catalog on failure */ }
     cliTools = cat.cli || [];
 
     // built-in cards

@@ -38,6 +38,8 @@
 
 ![FIR 滤波器设计器](docs/fir.png)
 
+![AIS 船舶解码](docs/ais.png)
+
 ---
 
 ## 为什么做这个
@@ -54,7 +56,7 @@
 
 ## 功能矩阵
 
-### 内置工具（27）
+### 内置工具（28）
 
 | 工具 | 说明 | 关键能力 |
 |---|---|---|
@@ -84,11 +86,12 @@
 | **IQ 格式转换** | 文件互转 | cs16 / cs8 / cf32 / cf64 · 元数据保留 · 格式说明卡 + 无损往返自测 |
 | **ACARS 报文** | 航空数据链 | 2400 baud FSK · HDLC 帧 + FCS-16 · 标签/地址/报文表 + 原始 HEX · 合成报文自测 |
 | **RDS 广播数据** | FM 附加数据 | 57 kHz DBPSK · PI / PS 台名 / RadioText / PTY · 组结构视图（需 ≥120 kHz 录音） |
-| **FIR 滤波器设计** | DSP 设计工具 | 低通/高通/带通/陷波 · 4 种窗函数 · 幅频+相频曲线 · 系数表与一键复制 |
+| **FIR 滤波器设计** | DSP 设计工具 | 低通/高通/带通/陷波 · 4 种窗函数 · 幅频+相频曲线 · 系数表 + 应用到 IQ 录制 |
+| **AIS 船舶解码** | 船舶自动识别 | 9600 baud FSK · MMSI / 船位 / 航速航向 / 船名 · 合成报文自测（需 ≥96 kHz 录音） |
 
 ### 一键快速功能
 
-`ADS-B 解码` · `FM 录音` · `频谱采集` · `寻呼解码` · `AIS 设备扫描` · `环回自检` · `DroneID 侦测` · `星座图自测` · `频谱测量自测` · `SigMF 格式自测` · `SSB 自测` · `DCS 自测` · `APRS 自测` · `RTTY 自测` · `DTMF 自测` · `脉冲自测` · `寻呼自测` · `Morse 自测` · `LoRa 自测` · `IQ 转换自测` · `ACARS 自测` · `RDS 自测` · `FIR 自测`
+`ADS-B 解码` · `FM 录音` · `频谱采集` · `寻呼解码` · `AIS 设备扫描` · `环回自检` · `DroneID 侦测` · `星座图自测` · `频谱测量自测` · `SigMF 格式自测` · `SSB 自测` · `DCS 自测` · `APRS 自测` · `RTTY 自测` · `DTMF 自测` · `脉冲自测` · `寻呼自测` · `Morse 自测` · `LoRa 自测` · `IQ 转换自测` · `ACARS 自测` · `RDS 自测` · `FIR 自测` · `AIS 自测`
 
 ### CLI / 开源工具集（自动检测 + 安装引导 + 预设 + 控制台）
 
@@ -136,6 +139,7 @@
 | **ACARS 自测** | 合成 2400 baud 报文 | FCS 有效，`ACARS TEST MESSAGE` 完整还原 |
 | **RDS 自测** | 合成 57 kHz DBPSK 组 | PI `0x1234`，PS `ABCD` 正确 |
 | **FIR 自测** | 65 抽头 Hamming 低通 | 通带 -0.02 dB，阻带 -69.18 dB |
+| **AIS 自测** | 合成 9600 baud AIS 位置报告 | CRC 有效，MMSI 123456789，位置 31.2304 / 121.4737 |
 | **IQ 分析** | 生成的扫频文件 | 峰值 157 kHz（50→250 kHz 扫频中点），动态 30.1 dB |
 
 ---
@@ -236,7 +240,7 @@ npx electron . --remote-debugging-port=19333
 
 ## 开发 / 测试
 
-核心算法（测向、4FSK 检测、信号发生器、IQ 分析、星座图 / EVM、频谱测量、SigMF 读写、WAV I/O、SSB、DCS、APRS、RTTY、DTMF、脉冲、POCSAG、Morse、LoRa、IQ 转换、ACARS、RDS、FIR）共 **21 项不依赖硬件**的自动化测试，可直接运行：
+核心算法（测向、4FSK 检测、信号发生器、IQ 分析、星座图 / EVM、频谱测量、SigMF 读写、WAV I/O、SSB、DCS、APRS、RTTY、DTMF、脉冲、POCSAG、Morse、LoRa、IQ 转换、ACARS、RDS、FIR、AIS）共 **23 项不依赖硬件**的自动化测试，可直接运行：
 
 ```bash
 node --test tests/*.test.js

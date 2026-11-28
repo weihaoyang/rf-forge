@@ -36,7 +36,7 @@ function bitsToWords(bits) {
 
 function fiveToChar(v) {
   const c = LTRS[v] || '';
-  return c && c >= ' ' && c <= '~' ? c : '?';
+  return c.length === 1 && c >= ' ' && c <= '~' ? c : '?';
 }
 
 function decodeSamples(samples, rate, opts = {}) {
@@ -106,7 +106,8 @@ function synth(address, text, baud = 1200) {
   }
   for (let i = 0; i < vals.length; i += 4) {
     let payload = 0;
-    for (let k = 0; k < 4; k++) payload = (payload << 5) | (vals[i + k] || 0);
+    // pad with the 5-bit space code (4) so trailing slots trim cleanly
+    for (let k = 0; k < 4; k++) payload = (payload << 5) | (vals[i + k] != null ? vals[i + k] : 4);
     wordBits(0x80000000 | (payload << 11));
   }
   wordBits(IDLE);

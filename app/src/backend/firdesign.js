@@ -45,17 +45,16 @@ function design(opts = {}) {
     mag[b] = 20 * Math.log10(Math.hypot(re, im) + 1e-12);
     phase[b] = Math.atan2(im, re) * 180 / Math.PI;
   }
-  // transition width estimate (10%-90%)
+  // transition width: -3 dB crossing to -20 dB crossing around the cutoff
   let tw = 0;
-  if (kind === 'lowpass') {
-    let a = -100, b = -100;
-    for (let i = 0; i < bins; i++) {
-      const f = i / (bins - 1) * 0.5;
-      if (f1 > 0.1 && mag[i] >= -10 && a < 0) a = f;
-      if (mag[i] <= -20 && f > f1 && b < 0) b = f;
-    }
-    tw = Math.max(0, b - a);
+  const cut = kind === 'highpass' ? f1 : kind === 'bandpass' || kind === 'notch' ? f2 : f1;
+  let f3 = -1, f20 = -1;
+  for (let i = 0; i < bins; i++) {
+    const f = i / (bins - 1) * 0.5;
+    if (f3 < 0 && mag[i] <= -3 && Math.abs(f - cut) < 0.2) f3 = f;
+    if (f20 < 0 && mag[i] <= -20 && Math.abs(f - cut) < 0.2) f20 = f;
   }
+  if (f3 >= 0 && f20 >= 0) tw = Math.max(0, f20 - f3);
   return {
     ok: true, kind, taps, window: win, f1, f2,
     coefficients: Array.from(h, (v) => +v.toFixed(8)),
@@ -77,6 +76,23 @@ function apply(coeffs, samples) {
   return out;
 }
 
+// apply a designed filter to a complex int16 IQ buffer (capped for responsiveness)
+function applyIq(buf, opts = {}) {
+  const h = design(opts);
+  if (!h.ok) return h;
+  const n = Math.min(buf.length / 4 | 0, Math.round((Number(opts.maxSeconds) || 2) * (Number(opts.rate) || 2.6e6)));
+  if (n < 8) return { ok: false, error: 'IQ 数据太短' };
+  const I = new Float64Array(n), Q = new Float64Array(n);
+  for (let i = 0; i < n; i++) { I[i] = buf.readInt16LE(i * 4); Q[i] = buf.readInt16LE(i * 4 + 2); }
+  const fi = apply(h.coefficients, I), fq = apply(h.coefficients, Q);
+  const out = Buffer.alloc(n * 4);
+  for (let i = 0; i < n; i++) {
+    out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(fi[i]))), i * 4);
+    out.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(fq[i]))), i * 4 + 2);
+  }
+  return { ok: true, data: out, samples: n, taps: h.taps };
+}
+
 function selftest() {
   const r = design({ kind: 'lowpass', f1: 0.2, taps: 64, window: 'hamming' });
   if (!r.ok) return r;
@@ -88,4 +104,4 @@ function selftest() {
   return r;
 }
 
-module.exports = { design, apply, selftest, WINDOWS };
+module.exports = { design, apply, applyIq, selftest, WINDOWS };

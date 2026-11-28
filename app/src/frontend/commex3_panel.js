@@ -3,6 +3,7 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const F = window.forge;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const n2 = (v, d = 1) => (Number.isFinite(+v) ? (+v).toFixed(d) : '—');
   const now = () => new Date().toLocaleTimeString('zh-CN', { hour12: false });
   const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
@@ -14,8 +15,10 @@
   function prep(c) {
     if (!c) return null;
     const dpr = window.devicePixelRatio || 1;
-    const w = c.clientWidth || 600, h = c.clientHeight || 160;
-    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const rect = c.getBoundingClientRect();
+    const w = rect.width || c.clientWidth || 600, h = rect.height || c.clientHeight || 160;
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
     const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     return { ctx, w, h };
   }
@@ -51,7 +54,7 @@
       const tb = $('ac-table').querySelector('tbody'); tb.innerHTML = '';
       frames.forEach((f, i) => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${i + 1}</td><td>${f.crcOk ? 'OK' : 'FAIL'}</td><td>${f.label}</td><td>${f.address}</td><td class="info">${f.text}</td>`;
+        tr.innerHTML = `<td>${i + 1}</td><td>${f.crcOk ? 'OK' : 'FAIL'}</td><td>${esc(f.label)}</td><td>${esc(f.address)}</td><td class="info">${esc(f.text)}</td>`;
         tr.onclick = () => select(i);
         tb.appendChild(tr);
       });
@@ -76,7 +79,7 @@
       const tb = $('rd-table').querySelector('tbody'); tb.innerHTML = '';
       r.groups.forEach((g, i) => {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${i + 1}</td><td>${g.pi}</td><td>${g.type}${g.version}</td><td>${g.pty}</td><td class="info">${g.chars}</td>`;
+        tr.innerHTML = `<td>${i + 1}</td><td>${esc(g.pi)}</td><td>${esc(g.type + g.version)}</td><td>${esc(g.pty)}</td><td class="info">${esc(g.chars)}</td>`;
         tb.appendChild(tr);
       });
       const box = $('rd-blocks'); box.innerHTML = '';
@@ -144,22 +147,78 @@
       show(r, false);
     }
     async function selftest() { show(await F.invoke('fir:selftest'), true); }
+    async function apply() {
+      const name = $('fir-iq').value;
+      if (!name) { set('fir-note', '请选择 IQ 录制文件'); return; }
+      const r = await F.invoke('fir:apply', {
+        name, kind: $('fir-kind').value,
+        f1: parseFloat($('fir-f1').value) || 0.2, f2: parseFloat($('fir-f2').value) || 0.35,
+        taps: parseInt($('fir-taps').value, 10) || 64, window: $('fir-win').value,
+        rate: 2.6e6, maxSeconds: 2,
+      });
+      if (!r.ok) { set('fir-note', '应用失败：' + r.error); return; }
+      set('fir-note', `已滤波输出 ${r.file}（${r.samples} 样本，${r.taps} 抽头）`);
+      log('fir-log', `FIR 应用 → ${r.file}（${r.samples} 样本）`);
+    }
+    async function iqList() {
+      let l = []; try { l = await F.invoke('iqconv:list'); } catch {}
+      const s = $('fir-iq'); s.innerHTML = '';
+      for (const m of l) { const o = document.createElement('option'); o.value = m.file; o.textContent = m.file; s.appendChild(o); }
+    }
     async function bind() {
-      $('fir-run').onclick = run; $('fir-selftest').onclick = selftest;
+      $('fir-run').onclick = run; $('fir-selftest').onclick = selftest; $('fir-apply').onclick = apply;
+      await iqList();
       $('fir-copy').onclick = async () => {
         try { await navigator.clipboard.writeText(coeffs.join(', ')); log('fir-log', `已复制 ${coeffs.length} 个系数到剪贴板`); }
         catch { log('fir-log', '剪贴板不可用'); }
       };
       await run();
     }
+    return { bind, redraw: run, iqList };
+  })();
+
+  // ===================== AIS =====================
+  const ais = (() => {
+    let msgs = [];
+    function select(i) {
+      const m = msgs[i]; if (!m) return;
+      document.querySelectorAll('#ai-table tbody tr').forEach((tr, k) => tr.classList.toggle('on', k === i));
+      set('ai-d-mmsi', m.mmsi);
+      set('ai-d-pos', m.position || '—');
+      set('ai-d-move', m.sog != null ? `${m.sog} kn / ${m.cog}°` : '—');
+      set('ai-d-crc', m.crcOk ? '有效 ✓' : '失败');
+    }
+    function show(r) {
+      if (!r.ok) { set('ai-note', '失败：' + r.error); return; }
+      msgs = r.messages;
+      set('ai-note', r.note);
+      set('ai-st-msgs', `${msgs.length} / ${r.crcOk}`);
+      set('ai-st-bits', `${r.bits} / ${r.bytes}`);
+      set('ai-st-rate', `${n2(r.rate / 1e3, 0)} kHz / ${r.spb}`);
+      set('ai-st-state', '完成');
+      const tb = $('ai-table').querySelector('tbody'); tb.innerHTML = '';
+      msgs.forEach((m, i) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i + 1}</td><td>${esc(m.type)}</td><td>${esc(m.mmsi)}</td><td>${esc(m.position)}</td><td>${m.sog != null ? m.sog + ' kn / ' + m.cog + '°' : '—'}</td><td class="info">${esc(m.name || m.dest || '位置报告')}</td>`;
+        tr.onclick = () => select(i);
+        tb.appendChild(tr);
+      });
+      if (msgs.length) select(0);
+      log('ai-log', `${r.file || '合成'} → ${r.note}${msgs.length ? '：MMSI ' + msgs[0].mmsi : ''}`);
+    }
+    async function run() { const name = $('ai-file').value; if (!name) { set('ai-note', '请选择 WAV'); return; } show(await F.invoke('ais:analyze', { name })); }
+    async function selftest() { show(await F.invoke('ais:selftest')); }
+    async function bind() { $('ai-run').onclick = run; $('ai-selftest').onclick = selftest; await fillWav('ai-file'); }
     return { bind };
   })();
 
   document.addEventListener('DOMContentLoaded', () => {
-    acars.bind(); rds.bind(); fir.bind();
+    acars.bind(); rds.bind(); fir.bind(); ais.bind();
     window.addEventListener('view:shown', async (e) => {
       if (e.detail === 'acars') await fillWav('ac-file');
       if (e.detail === 'rds') await fillWav('rd-file');
+      if (e.detail === 'ais') await fillWav('ai-file');
+      if (e.detail === 'fir') { fir.redraw(); fir.iqList(); }
     });
   });
 })();

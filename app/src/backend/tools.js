@@ -6,7 +6,9 @@ const fs = require('fs');
 const path = require('path');
 const envMgr = require('./env');
 
+const CACHE_WAV = path.join(__dirname, '..', '..', 'cache', 'fm_record.wav').replace(/\\/g, '/');
 const SEARCH_DIRS = [
+  ...(process.env.RF_FORGE_TOOL_DIRS || '').split(path.delimiter).filter(Boolean),
   'F:\\gps\\tools\\hackrf',
   'F:\\gps\\tools',
   'F:\\pluto',
@@ -28,7 +30,7 @@ const BUILTIN = [
   { id: 'df', name: '双通道测向', desc: '相位干涉法 AoA 测向：双通道 IQ → 到达角 + 相干度；内置自测（需双通道 SDR 录音）', view: 'df' },
   { id: 'dmr', name: 'DMR/PDT 检测', desc: '4FSK 突发检测：识别 DMR/PDT 数字对讲信号（12.5 kHz / 9600 baud），含算法自测', view: 'dmr' },
   { id: 'constellation', name: '星座图 / EVM', desc: '数字信号分析：QPSK / 16QAM / 64QAM 自动识别、星座散点图、EVM 与信噪比估计', view: 'constellation' },
-  { id: 'measure', name: '频谱测量', desc: '频谱仪式测量：信道功率、占用带宽 OBW(99%)、邻道功率比 ACPR、峰均比 PAPR', view: 'measure' },
+  { id: 'measure', name: '频谱测量', desc: '频谱仪测量：信道功率、占用带宽 OBW(99%)、邻道功率比 ACPR、峰均比 PAPR', view: 'measure' },
   { id: 'sigmf', name: 'SigMF 格式', desc: 'SigMF v1.0.0 标准 IQ 元数据读写：把录制文件导出为 .sigmf-meta/.sigmf-data 并校验', view: 'sigmf' },
   { id: 'ssb', name: 'SSB 单边带', desc: 'USB/LSB 实时解调：BFO/通带/AGC/S 表/音频频谱/瀑布，含 700+1900 Hz 合成自测', view: 'ssb' },
   { id: 'dcs', name: 'DCS 数字亚音', desc: 'CTCSS 50 音 + DCS 512 码 Golay(23,12) 相关解码，含合成 DCS 码自测', view: 'dcs' },
@@ -43,6 +45,7 @@ const BUILTIN = [
   { id: 'acars', name: 'ACARS 报文', desc: '航空 ACARS 2400 baud FSK：HDLC 帧 + FCS + 报文/标签/地址，含合成报文自测', view: 'acars' },
   { id: 'rds', name: 'RDS 广播数据', desc: 'FM 57 kHz 子载波 DBPSK 解码：PI / PS 台名 / RadioText / PTY，含合成组自测（需 ≥120 kHz 录音）', view: 'rds' },
   { id: 'fir', name: 'FIR 滤波器设计', desc: '窗函数法低通/高通/带通/陷波 FIR：频响曲线、相位、系数导出，含 65 抽头自测', view: 'fir' },
+  { id: 'ais', name: 'AIS 船舶解码', desc: '9600 baud FSK AIS：MMSI、船位、航速航向、船名呼号，含合成报文自测（需 ≥96 kHz 录音）', view: 'ais' },
 ];
 
 const CLI = [
@@ -120,8 +123,8 @@ const CLI = [
     desc: 'POCSAG/FLEX 寻呼、AIS、EAS 等数字解调（需音频源）',
     url: 'https://github.com/EliasOenal/multimon-ng/releases',
     presets: [
-      { name: 'POCSAG 寻呼解码', args: '-t wav -c -a POCSAG512 -a POCSAG1200 -a POCSAG2400 "F:/gps/app/cache/fm_record.wav"' },
-      { name: 'DTMF 解码', args: '-t wav -c -a DTMF "F:/gps/app/cache/fm_record.wav"' },
+      { name: 'POCSAG 寻呼解码', args: `-t wav -c -a POCSAG512 -a POCSAG1200 -a POCSAG2400 "${CACHE_WAV}"` },
+      { name: 'DTMF 解码', args: `-t wav -c -a DTMF "${CACHE_WAV}"` },
     ],
   },
   {
@@ -205,7 +208,7 @@ function detect() {
           { name: '示例流图（自检）', args: `"${path.join(fg, 'test_hello.py')}"` },
           { name: 'Pluto 频谱探测', args: `"${path.join(fg, 'pluto_probe.py')}" 1090e6 2.4e6 40` },
           { name: 'ADS-B 1090 解码', args: `"${path.join(fg, 'adsb_receive.py')}" 30` },
-          { name: 'FM 录音 (WAV)', args: `"${path.join(fg, 'fm_record.py')}" "F:/gps/app/cache/fm_record.wav" 97400000 20` },
+          { name: 'FM 录音 (WAV)', args: `"${path.join(fg, 'fm_record.py')}" "${CACHE_WAV}" 97400000 20` },
         ],
       };
     }

@@ -12,11 +12,14 @@ function extract(samples, rate) {
   let I = 0, Q = 0;
   const alpha = 0.05;
   const ph = new Float64Array(Math.floor(samples.length / spb));
-  let p = 0;
+  // recursive 57 kHz phasor: avoids two trig calls per sample
+  const step = 2 * Math.PI * SUB / rate;
+  const dr = Math.cos(step), di = Math.sin(step);
+  let cr = 1, ci = 0;
   for (let i = 0; i < samples.length; i++) {
-    const a = 2 * Math.PI * SUB * i / rate;
-    I += (samples[i] * Math.cos(a) - I) * alpha;
-    Q += (samples[i] * Math.sin(a) - Q) * alpha;
+    I += (samples[i] * cr - I) * alpha;
+    Q += (samples[i] * ci - Q) * alpha;
+    const ncr = cr * dr - ci * di; ci = cr * di + ci * dr; cr = ncr;
     // assign every sample to its nearest bit centre; the final value in each
     // slot is taken near the end of the bit, safely away from the phase jump
     const idx = Math.floor((i + spb / 2) / spb);
@@ -57,15 +60,18 @@ function parseGroups(bits) {
     }
     if (blocks.length < 3) continue;
     const B = blocks[0].data, C = blocks[1].data, D = blocks[2].data;
-    const type = (B >>> 12) & 0xF, version = (B >>> 11) & 1, pty = (B >>> 8) & 0x1F;
+    // block B: type(15-12) version(11) TP(10) PTY(9-5) GP(4-0)
+    const type = (B >>> 12) & 0xF, version = (B >>> 11) & 1;
+    const pty = (B >>> 5) & 0x1F, gp = B & 0x1F;
     const g = { pi: '0x' + data.toString(16).toUpperCase().padStart(4, '0'), type, version: version ? 'B' : 'A', pty, chars: '' };
     if (type === 0 && !version) {
       g.ps = String.fromCharCode((C >>> 8) & 0x7F, C & 0x7F, (D >>> 8) & 0x7F, D & 0x7F);
+      g.psSeg = gp & 0x3; // 4 segments x 2 chars
       g.chars = g.ps;
     } else if (type === 2 && !version) {
-      const seg = B & 0xF;
       g.radioText = String.fromCharCode((C >>> 8) & 0x7F, C & 0x7F, (D >>> 8) & 0x7F, D & 0x7F);
-      g.segment = seg; g.chars = g.radioText;
+      g.segment = gp & 0xF; // 16 segments x 4 chars
+      g.chars = g.radioText;
     }
     groups.push(g);
     i += 26 * 4 - 1;
@@ -78,11 +84,18 @@ function decodeSamples(samples, rate) {
   const ph = extract(samples, rate);
   const bits = bitsFromPhase(ph);
   const groups = parseGroups(bits);
-  // merge PS characters from 0A groups
-  let ps = '';
-  for (const g of groups) if (g.ps) ps = (ps + g.ps).slice(0, 8);
-  let rt = '';
-  for (const g of groups) if (g.radioText) rt += g.radioText;
+  // assemble by segment number, not arrival order
+  const psBuf = Array(8).fill(' '), rtBuf = Array(64).fill(' ');
+  for (const g of groups) {
+    if (g.ps && g.psSeg != null) {
+      psBuf[g.psSeg * 2] = g.ps[0]; psBuf[g.psSeg * 2 + 1] = g.ps[1];
+    }
+    if (g.radioText && g.segment != null) {
+      for (let k = 0; k < 4; k++) rtBuf[g.segment * 4 + k] = g.radioText[k] || ' ';
+    }
+  }
+  const ps = psBuf.join('').replace(/\r/g, ' ').trim();
+  const rt = rtBuf.join('').replace(/\r/g, ' ').trim();
   return {
     ok: true, rate, bits: bits.length, groups,
     pi: groups[0] ? groups[0].pi : '—',
@@ -101,21 +114,29 @@ function synthGroup(pi, opts = {}) {
   const rate = Number(opts.rate) || 190000;
   const spb = Math.round(rate / BAUD);
   const type = opts.type || 0;
-  const C = type === 0
-    ? (((opts.ps || 'ABCD').charCodeAt(0) & 0x7F) << 8) | ((opts.ps || 'ABCD').charCodeAt(1) & 0x7F)
-    : (((opts.text || 'RF').charCodeAt(0) & 0x7F) << 8) | ((opts.text || 'RF').charCodeAt(1) & 0x7F);
-  const D = type === 0
-    ? (((opts.ps || 'ABCD').charCodeAt(2) & 0x7F) << 8) | ((opts.ps || 'ABCD').charCodeAt(3) & 0x7F)
-    : (((opts.text || 'RF').charCodeAt(2) & 0x7F) << 8) | ((opts.text || 'RF').charCodeAt(3) & 0x7F);
-  const B = (type << 12) | (0 << 8);
-  const blocks = [
-    { data: pi, offset: OFFSET.A },
-    { data: B, offset: OFFSET.B },
-    { data: C, offset: OFFSET.C },
-    { data: D, offset: OFFSET.D },
-  ];
+  // 0A groups carry 2 PS characters each; 2A groups carry 4 RadioText chars
+  const text = type === 0 ? (opts.ps || 'ABCD') : (opts.text || 'RF');
+  const perGroup = type === 0 ? 2 : 4;
+  const chunks = [];
+  for (let i = 0; i < text.length; i += perGroup) chunks.push(text.slice(i, i + perGroup));
   const bits = [];
-  for (const b of blocks) { for (let j = 15; j >= 0; j--) bits.push((b.data >>> j) & 1); for (let j = 9; j >= 0; j--) bits.push((b.offset >>> j) & 1); }
+  chunks.forEach((chunk, seg) => {
+    const ch = (i) => (chunk.charCodeAt(i) || 32) & 0x7F;
+    const C = (ch(0) << 8) | ch(1);
+    const D = (ch(2) << 8) | ch(3);
+    // type(15-12) version(11)=0A TP(10) PTY(9-5) GP/segment(4-0)
+    const B = (type << 12) | (seg & (type === 0 ? 3 : 0xF));
+    const blocks = [
+      { data: pi, offset: OFFSET.A },
+      { data: B, offset: OFFSET.B },
+      { data: C, offset: OFFSET.C },
+      { data: D, offset: OFFSET.D },
+    ];
+    for (const b of blocks) {
+      for (let j = 15; j >= 0; j--) bits.push((b.data >>> j) & 1);
+      for (let j = 9; j >= 0; j--) bits.push((b.offset >>> j) & 1);
+    }
+  });
   const s = new Float32Array(bits.length * spb);
   let phase = 0, k = 0;
   for (const bit of bits) {
@@ -133,4 +154,4 @@ function selftest() {
   return r;
 }
 
-module.exports = { decodeSamples, decode, selftest, synthGroup, OFFSET, extract, bitsFromPhase, parseGroups };
+module.exports = { decodeSamples, decode, selftest, synthGroup };

@@ -563,8 +563,8 @@
       <div class="sdr-page">
         <div class="tools-head">
           <div>
-            <div class="tools-title">SSB 单边带收发信机</div>
-            <div class="hint" style="margin:0">Weaver 解调 + BFO + 通带滤波 + DC 阻断 + 慢速 AGC。实时音频频谱与瀑布、S 表指针、噪声抑制与陷波；合成 700/1900 Hz 双音自测。</div>
+            <div class="tools-title">SSB 单边带接收机</div>
+            <div class="hint" style="margin:0">Weaver 解调 + BFO + 通带滤波 + DC 阻断 + 慢速 AGC。实时音频频谱与瀑布、S 表指针；合成 700/1900 Hz 双音自测。纯被动接收，无发射路径。</div>
           </div>
           <div style="display:flex;gap:6px">
             <button id="ssb-selftest" class="btn btn-sm">算法自测</button>
@@ -579,7 +579,7 @@
             <div class="meter-sub">S1 · S3 · S5 · S7 · S9 · +20 · +40</div>
           </div>
           <div class="inst">
-            <div class="tools-section-title">收发信机控制</div>
+            <div class="tools-section-title">接收机控制</div>
             <div class="seg" id="ssb-mode-seg">
               <button data-mode="usb" class="on">USB 上边带</button>
               <button data-mode="lsb">LSB 下边带</button>
@@ -601,10 +601,7 @@
               <button class="chip" data-f="18.150">17m 18.150</button>
             </div>
             <div class="chip-row" style="margin-top:6px">
-              <label class="chk"><input id="ssb-agc" type="checkbox" checked /> AGC</label>
-              <label class="chk"><input id="ssb-notch" type="checkbox" /> 陷波</label>
-              <label class="chk"><input id="ssb-nb" type="checkbox" /> 噪声抑制</label>
-              <label>陷波频率 Hz<input id="ssb-notchf" type="number" value="1000" style="width:90px" /></label>
+              <label class="chk"><input id="ssb-agc" type="checkbox" checked /> AGC（慢速自动增益）</label>
             </div>
           </div>
         </div>
@@ -703,7 +700,7 @@
         </div>
         <div class="sdr-toolbar">
           <label class="grow">WAV 录音<select id="aprs-file"></select></label>
-          <label>波特率<select id="aprs-baud"><option value="1200" selected>1200</option><option value="9600">9600（实验）</option></select></label>
+          <label>波特率<b>1200 baud（固定）</b></label>
         </div>
         <div id="aprs-note" class="note"></div>
         <div class="comms-grid">
@@ -1175,6 +1172,10 @@
           <label>窗函数<select id="fir-win"><option value="hamming" selected>Hamming</option><option value="hann">Hann</option><option value="blackman">Blackman</option><option value="rectangular">矩形</option></select></label>
         </div>
         <div id="fir-note" class="note"></div>
+        <div class="sdr-toolbar">
+          <label class="grow">应用到 IQ 录制<select id="fir-iq"></select></label>
+          <button id="fir-apply" class="btn btn-sm">应用滤波器（前 2 s）</button>
+        </div>
         <div class="tools-section-title">幅频响应（dB）</div>
         <canvas id="fir-mag" height="200"></canvas>
         <div class="tools-section-title">相频响应（°）</div>
@@ -1194,6 +1195,47 @@
         </div>
         <div class="tools-section-title">设计日志</div>
         <pre id="fir-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: AIS vessel decoder ============ -->
+    <div id="view-ais" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">AIS 船舶解码</div>
+            <div class="hint" style="margin:0">9600 baud FSK → NRZI → HDLC → 6 位字段：MMSI / 船位 / 航速航向 / 船名呼号。需采样率 ≥96 kHz 的 WAV 录音；含合成报文自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="ai-selftest" class="btn btn-sm">算法自测</button>
+            <button id="ai-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar"><label class="grow">WAV 录音（≥96 kHz）<select id="ai-file"></select></label></div>
+        <div id="ai-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">船舶消息</div>
+            <div class="table-wrap"><table class="data-table" id="ai-table"><thead><tr><th>#</th><th>类型</th><th>MMSI</th><th>船位</th><th>航速/航向</th><th>信息</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">船舶详情</div>
+            <div class="kv"><span>MMSI</span><b id="ai-d-mmsi">—</b></div>
+            <div class="kv"><span>纬度 / 经度</span><b id="ai-d-pos">—</b></div>
+            <div class="kv"><span>航速 / 航向</span><b id="ai-d-move">—</b></div>
+            <div class="kv"><span>CRC</span><b id="ai-d-crc">—</b></div>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解码统计</div>
+            <div class="st-lines"><span>消息 / CRC 有效</span><b id="ai-st-msgs">—</b></div>
+            <div class="st-lines"><span>比特 / 字节</span><b id="ai-st-bits">—</b></div>
+            <div class="st-lines"><span>采样率 / 每比特采样</span><b id="ai-st-rate">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="ai-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解码日志</div>
+        <pre id="ai-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
       </div>
     </div>
 

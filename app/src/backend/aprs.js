@@ -69,7 +69,8 @@ function parseAprs(info) {
     const text = String.fromCharCode(...info.slice(1));
     // APRS position: DDMM.MMN (8) + symbol table (1) + DDDMM.MMW (9) + symbol code (1)
     const latS = text.slice(0, 8), symTable = text[8], lonS = text.slice(9, 18), sym = text[18];
-    const latDir = latS[8], lonDir = lonS[8];
+    // APRS position: DDMM.MM + hemisphere is text[7] for latitude (8 chars)
+    const latDir = text[7], lonDir = lonS[8];
     const latDeg = parseFloat(latS.slice(0, 2)) + parseFloat(latS.slice(2, 8)) / 60;
     const lonDeg = parseFloat(lonS.slice(0, 3)) + parseFloat(lonS.slice(3, 9)) / 60;
     if (Number.isFinite(latDeg) && Number.isFinite(lonDeg)) {
@@ -208,4 +209,14 @@ function selftest() {
   return r;
 }
 
-module.exports = { readWav: decode, decodeSamples, selftest, fcs, synthAprs, demodBits, destuff, bitsToBytes, parseFrame };
+function selftestSouth() {
+  const info = '!4903.50S/07201.75EASouth';
+  const s = synthAprs('RF4FGE', 'APRS', info);
+  const r = decodeSamples(s.samples, s.rate);
+  const p = r.packets.find((x) => x.ok);
+  r.ok = r.ok && !!p && p.parsed.latitude < 0 && p.parsed.longitude > 0;
+  r.got = p ? { lat: p.parsed.latitude, lon: p.parsed.longitude } : null;
+  return r;
+}
+
+module.exports = { readWav: decode, decodeSamples, selftest, selftestSouth, fcs };

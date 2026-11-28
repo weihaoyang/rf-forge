@@ -16,7 +16,8 @@ function plutoPresent() {
   });
 }
 
-const IIO_DIR = 'F:\\pluto\\deps\\libiio\\Windows-MinGW-W64';
+// override with RF_FORGE_IIO_DIR when running on another machine
+const IIO_DIR = process.env.RF_FORGE_IIO_DIR || 'F:\\pluto\\deps\\libiio\\Windows-MinGW-W64';
 const ATTR_EXE = path.join(IIO_DIR, 'iio_attr.exe');
 const READDEV_EXE = path.join(IIO_DIR, 'iio_readdev.exe');
 
@@ -150,11 +151,17 @@ class SdrEngine {
     }
     const bw = Math.min(rate, 20e6);
     this.onLog(`[sdr] 配置: ${(freq / 1e6).toFixed(3)} MHz, ${(rate / 1e6).toFixed(2)} MSPS, 增益 ${gain} dB, 模式 ${mode}`);
-    await runAttr('ad9361-phy', 'altvoltage0', 'frequency', Math.round(freq));
-    await runAttr('ad9361-phy', 'voltage0', 'sampling_frequency', Math.round(rate));
-    await runAttr('ad9361-phy', 'voltage0', 'rf_bandwidth', Math.round(bw));
-    await runAttr('ad9361-phy', 'voltage0', 'gain_control_mode', 'manual');
-    await runAttr('ad9361-phy', 'voltage0', 'hardwaregain', Math.round(gain));
+    const attrs = [
+      ['altvoltage0', 'frequency', Math.round(freq)],
+      ['voltage0', 'sampling_frequency', Math.round(rate)],
+      ['voltage0', 'rf_bandwidth', Math.round(bw)],
+      ['voltage0', 'gain_control_mode', 'manual'],
+      ['voltage0', 'hardwaregain', Math.round(gain)],
+    ];
+    for (const [ch, attr, val] of attrs) {
+      const r = await runAttr('ad9361-phy', ch, attr, val);
+      if (!r.ok) return { ok: false, error: `Pluto 配置失败（${attr}）：${r.err || 'code ' + r.code}` };
+    }
 
     this.cfg = { freq, rate, gain, mode };
     this._fft = makeFft(FFT_N);
@@ -173,7 +180,7 @@ class SdrEngine {
     this._envMean = 0;
     this._deemph = 0;
     this._ssb = (mode === 'usb' || mode === 'lsb')
-      ? new SsbDemod({ rate, sideband: mode, bfo: Number(cfg.bfo) || 0, bandwidth: Number(cfg.bandwidth) || 2800, agc: false })
+      ? new SsbDemod({ rate, sideband: mode, bfo: Number(cfg.bfo) || 0, bandwidth: Number(cfg.bandwidth) || 2800, agc: cfg.agc !== false })
       : null;
     this._sigNext = 0;
     this._nfmLP = 0;
@@ -239,7 +246,6 @@ class SdrEngine {
       if (this.cfg.mode === 'spec' || this.cfg.mode === 'scan') this._spectrumFrame(frame);
       else this._radioFrame(frame);
     }
-    if (this._acc.length > frameBytes * 8) this._acc = this._acc.subarray(this._acc.length - frameBytes);
   }
 
   // ---------- spectrum ----------
@@ -379,7 +385,7 @@ class SdrEngine {
         this._outCount++;
       }
     }
-    // CTCSS detection twice a second (Goertzel over the last ~0.4 s)
+    // CTCSS detection twice a second (Goertzel over the last ~0.5 s ring)
     if (nfm && Date.now() >= this._ctcssNext) {
       this._ctcssNext = Date.now() + 600;
       this._detectCtcss();
@@ -598,65 +604,4 @@ class SdrEngine {
   static presets() { return PRESETS; }
 }
 
-// ---------- external tool detection (open-source SDR suite) ----------
-const TOOL_LIST = [
-  {
-    id: 'satdump', name: 'SatDump', exe: ['satdump.exe', 'satdump'],
-    desc: '气象卫星解码：NOAA APT、Meteor LRPT、HRPT、GK-2A 等（原生支持 PlutoSDR）',
-    url: 'https://github.com/SatDump/SatDump/releases',
-  },
-  {
-    id: 'aiscatcher', name: 'AIS-catcher', exe: ['AIS-catcher.exe', 'AIS-catcher', 'aiscatcher.exe'],
-    desc: '船舶 AIS 接收（161.975/162.025 MHz），支持 SoapySDR/Pluto，可输出 Web 地图',
-    url: 'https://github.com/jvde-github/AIS-catcher/releases',
-  },
-  {
-    id: 'readsb', name: 'readsb / dump1090', exe: ['readsb.exe', 'readsb', 'dump1090.exe', 'dump1090'],
-    desc: 'ADS-B 1090 MHz 飞机航迹，配合 SoapySDR 输入',
-    url: 'https://github.com/wiedehopf/readsb/releases',
-  },
-  {
-    id: 'multimon', name: 'multimon-ng', exe: ['multimon-ng.exe', 'multimon-ng'],
-    desc: 'POCSAG/FLEX 寻呼、AIS、EAS 等数字解调（需音频源）',
-    url: 'https://github.com/EliasOenal/multimon-ng/releases',
-  },
-  {
-    id: 'sdrangel', name: 'SDRangel', exe: ['sdrangel.exe', 'SDRangel.exe'],
-    desc: '综合 SDR 工作台：频谱、模拟/数字解调、ADS-B/AIS/APRS、DVB-S 等',
-    url: 'https://github.com/f4exb/sdrangel/releases',
-  },
-  {
-    id: 'pocketsdr', name: 'PocketSDR (Python)', exe: [],
-    desc: 'GNSS L1/L2/L5/L6 实时接收与信号分析，可把 PlutoSDR 当 GNSS 前端',
-    url: 'https://github.com/tomojitakasu/PocketSDR',
-  },
-];
-
-function findExe(names) {
-  if (!names || !names.length) return null;
-  const dirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
-  for (const d of dirs) {
-    for (const n of names) {
-      try { const p = path.join(d, n); if (fs.existsSync(p)) return p; } catch {}
-    }
-  }
-  return null;
-}
-
-function detectTools() {
-  return TOOL_LIST.map((t) => {
-    const p = findExe(t.exe);
-    let installed = !!p;
-    if (!installed && t.id === 'pocketsdr') {
-      // check python module presence
-      try {
-        const { execSync } = require('child_process');
-        execSync('python -c "import pocketsdr"', { stdio: 'ignore', timeout: 5000, windowsHide: true });
-        installed = true;
-      } catch {}
-    }
-    return { ...t, path: p, installed };
-  });
-}
-
-module.exports = { SdrEngine, detectTools };
+module.exports = { SdrEngine };

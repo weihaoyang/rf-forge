@@ -5,7 +5,7 @@
 'use strict';
 const wav = require('./wav');
 
-const DCS_FC = 67.25, DCS_BAUD = 300, DEV = 30;
+const DCS_FC = 67.25, DCS_BAUD = 300, DEV = 4; // standard DCS: 67.25 Hz subcarrier, ±4 Hz FSK
 const CTCSS = [67.0,69.3,71.9,74.4,77.0,79.7,82.5,85.4,88.5,91.5,94.8,97.4,100.0,103.5,107.2,110.9,114.8,118.8,123.0,127.3,131.8,136.5,141.3,146.2,151.4,156.7,159.8,162.2,165.5,167.9,171.3,173.8,177.3,179.9,183.5,186.2,189.9,192.8,196.6,199.5,203.5,206.5,210.7,218.1,225.7,229.1,233.6,241.8,250.3,254.1];
 
 function golay(data12) {
@@ -37,41 +37,15 @@ function detectCtcss(s, rate) {
   return p[mi] > med * 6 ? { tone: CTCSS[mi], ratio: +(p[mi] / med).toFixed(1) } : null;
 }
 
-function bitsFromSubcarrier(s, rate) {
-  const spb = Math.round(rate / DCS_BAUD);
-  const win = Math.max(16, Math.floor(spb / 4));
-  const step = 2 * Math.PI * DCS_FC / rate;
-  const phases = [];
-  for (let k = 1; k * spb + win < s.length; k++) {
-    let re = 0, im = 0;
-    const at = k * spb - win;
-    let ph = step * at;
-    for (let i = 0; i < win; i++) {
-      re += s[at + i] * Math.cos(ph); im -= s[at + i] * Math.sin(ph);
-      ph += step;
-    }
-    phases.push(Math.atan2(im, re));
-  }
-  const ideal = step * spb;
-  const bits = [];
-  for (let i = 1; i < phases.length; i++) {
-    let d = phases[i] - phases[i - 1] - ideal;
-    while (d > Math.PI) d -= 2 * Math.PI;
-    while (d < -Math.PI) d += 2 * Math.PI;
-    bits.push(d > 0 ? 1 : 0);
-  }
-  return { bits, spb };
-}
-
 // Correlate the recording against a synthesized reference for each of the 512
 // Golay codewords. A recursive phasor avoids 30M Math.sin calls.
-function correlate(audio, rate, oct, maxSamples) {
-  const spb = Math.round(rate / DCS_BAUD);
+function correlate(audio, rate, oct, maxSamples, fc = DCS_FC, baud = DCS_BAUD) {
+  const spb = Math.round(rate / baud);
   const w = codeword(oct);
   const bits = [];
   for (let r = 0; r < 24; r++) for (let j = 22; j >= 0; j--) bits.push((w >> j) & 1);
-  const d1 = { c: Math.cos(2 * Math.PI * (DCS_FC + DEV) / rate), s: Math.sin(2 * Math.PI * (DCS_FC + DEV) / rate) };
-  const d0 = { c: Math.cos(2 * Math.PI * (DCS_FC - DEV) / rate), s: Math.sin(2 * Math.PI * (DCS_FC - DEV) / rate) };
+  const d1 = { c: Math.cos(2 * Math.PI * (fc + DEV) / rate), s: Math.sin(2 * Math.PI * (fc + DEV) / rate) };
+  const d0 = { c: Math.cos(2 * Math.PI * (fc - DEV) / rate), s: Math.sin(2 * Math.PI * (fc - DEV) / rate) };
   let si = 0, co = 1, dot = 0, ref = 0;
   const n = Math.min(audio.length, maxSamples);
   for (let i = 0; i < n; i++) {
@@ -83,11 +57,11 @@ function correlate(audio, rate, oct, maxSamples) {
   return ref > 0 ? dot / Math.sqrt(ref) : 0;
 }
 
-function matchCode(audio, rate) {
+function matchCode(audio, rate, fc = DCS_FC, baud = DCS_BAUD) {
   const maxSamples = Math.min(audio.length, Math.floor(rate * 1.5));
   if (maxSamples < rate * 0.3) return null;
   const scores = [];
-  for (let o = 0; o < 512; o++) scores.push({ code: o.toString(8).padStart(3, '0'), score: correlate(audio, rate, o, maxSamples) });
+  for (let o = 0; o < 512; o++) scores.push({ code: o.toString(8).padStart(3, '0'), score: correlate(audio, rate, o, maxSamples, fc, baud) });
   scores.sort((a, b) => b.score - a.score);
   const best = scores[0];
   if (!best || best.score <= 0) return null;
@@ -99,23 +73,28 @@ function matchCode(audio, rate) {
   };
 }
 
-function analyzeSamples(s, rate) {
-  const ctcss = detectCtcss(s, rate);
-  const dcs = matchCode(s, rate);
+function analyzeSamples(s, rate, opts = {}) {
+  const fc = Number(opts.fc) || DCS_FC;
+  const baud = Number(opts.baud) || DCS_BAUD;
+  const dcs = matchCode(s, rate, fc, baud);
+  let ctcss = detectCtcss(s, rate);
+  // a DCS subcarrier itself shows up as a strong low CTCSS tone; don't report it twice
+  if (dcs && ctcss && Math.abs(ctcss.tone - fc) < 12) ctcss = null;
   return {
-    ok: true, rate, ctcss, dcs, duration: +(s.length / rate).toFixed(2),
+    ok: true, rate, fc, baud, ctcss, dcs, duration: +(s.length / rate).toFixed(2),
     note: dcs ? `检出 DCS 码 ${dcs.code}（置信度 ${(dcs.confidence * 100).toFixed(0)}%）` : (ctcss ? `仅检出 CTCSS 亚音 ${ctcss.tone} Hz` : '未检出亚音'),
   };
 }
 
-function analyze(name) {
+function analyze(name, opts) {
   const w = wav.read(name);
   if (!w.ok) return w;
-  return { ...analyzeSamples(w.samples, w.rate), file: w.name, duration: w.duration };
+  return { ...analyzeSamples(w.samples, w.rate, opts), file: w.name, duration: w.duration };
 }
 
-function synth(code, seconds = 1.6) {
-  const rate = 48000, spb = Math.round(rate / DCS_BAUD);
+function synth(code, seconds = 1.6, opts = {}) {
+  const rate = 48000, baud = Number(opts.baud) || DCS_BAUD, fc = Number(opts.fc) || DCS_FC;
+  const spb = Math.round(rate / baud);
   const w = codeword(parseInt(code, 8) || 0);
   const bits = [];
   for (let rep = 0; rep < 12; rep++) for (let j = 22; j >= 0; j--) bits.push((w >> j) & 1);
@@ -124,16 +103,16 @@ function synth(code, seconds = 1.6) {
   let ph = 0;
   for (let i = 0; i < n; i++) {
     const b = bits[Math.floor(i / spb)];
-    const f = DCS_FC + (b ? DEV : -DEV);
+    const f = fc + (b ? DEV : -DEV);
     out[i] = Math.sin(ph) * 0.6;
     ph += 2 * Math.PI * f / rate;
   }
   return { samples: out, rate };
 }
 
-function queryCode(code) {
-  const s = synth(code);
-  return { ...analyzeSamples(s.samples, s.rate), queried: code };
+function queryCode(code, opts) {
+  const s = synth(code, 1.6, opts);
+  return { ...analyzeSamples(s.samples, s.rate, opts), queried: code };
 }
 
 function selftest() {
@@ -144,4 +123,4 @@ function selftest() {
   return r;
 }
 
-module.exports = { analyze, analyzeSamples, selftest, queryCode, CTCSS, codeword, TABLE, bitsFromSubcarrier, synth };
+module.exports = { analyze, analyzeSamples, selftest, queryCode, CTCSS, codeword, TABLE, synth };

@@ -1,6 +1,6 @@
 // sigmf.js - SigMF v1.0.0 read/write for the IQ replay library.
 // A SigMF recording is two files: <name>.sigmf-meta (JSON) + <name>.sigmf-data (raw IQ).
-// Our library stores int16 interleaved I/Q (cf32-compatible on disk as ci16_le).
+// Our library stores int16 interleaved I/Q; SigMF datatype is therefore ci16_le.
 'use strict';
 const fs = require('fs');
 const path = require('path');

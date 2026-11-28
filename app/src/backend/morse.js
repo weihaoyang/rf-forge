@@ -21,7 +21,7 @@ function goertzel(s, from, n, freq, rate) {
 }
 
 function detectTone(samples, rate) {
-  let best = null;
+  let best = { f: 0, v: 0 };
   for (let f = 350; f <= 1300; f += 25) {
     let acc = 0, cnt = 0;
     for (let at = 0; at + 256 <= samples.length; at += 4096) { acc += goertzel(samples, at, 256, f, rate); cnt++; }
@@ -32,7 +32,9 @@ function detectTone(samples, rate) {
 }
 
 function analyzeSamples(samples, rate, opts = {}) {
+  if (!samples || samples.length < 256) return { ok: false, error: '音频太短（需至少 256 样本）' };
   const tone = Number(opts.tone) || detectTone(samples, rate).f;
+  if (tone <= 0) return { ok: false, error: '未检出 Morse 音调' };
   const win = Math.max(32, Math.round(rate * 0.005)); // 5 ms windows
   const env = [];
   for (let at = 0; at + win <= samples.length; at += win) env.push(goertzel(samples, at, win, tone, rate));
@@ -50,7 +52,7 @@ function analyzeSamples(samples, rate, opts = {}) {
   runs.push({ mark: cur, ms: +(len * 5).toFixed(0) });
   const marks = runs.filter((r) => r.mark).map((r) => r.ms);
   if (!marks.length) return { ok: false, error: '未检出 Morse 音（检查频率/电平）' };
-  const unit = Number(opts.unitMs) || Math.max(20, Math.min(...marks));
+  const unit = Number(opts.unitMs) || Math.max(20, marks.reduce((x, y) => Math.min(x, y), Infinity));
 
   let text = '', code = '', words = [], chars = [];
   for (const r of runs) {
@@ -92,7 +94,7 @@ function synth(text, opts = {}) {
       seq.push([1, unit * (code[i] === '.' ? 1 : 3)]);
       if (i < code.length - 1) seq.push([0, unit]);
     }
-    seq.push([0, unit * (ci < text.length - 1 ? 3 : 3)]);
+    seq.push([0, unit * 3]);
   }
   const n = Math.ceil(seq.reduce((a, b) => a + b[1], 0) * rate);
   const s = new Float32Array(n);

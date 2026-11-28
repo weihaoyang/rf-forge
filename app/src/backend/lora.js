@@ -31,7 +31,7 @@ function fft(re, im) {
   }
 }
 
-function symbolPeak(buf, start, spc, N) {
+function symbolPeak(buf, start, spc, N, withSpectrum = false) {
   const re = new Float64Array(N), im = new Float64Array(N);
   for (let c = 0; c < N; c++) {
     const p = (start + Math.round(c * spc)) * 4;
@@ -46,7 +46,9 @@ function symbolPeak(buf, start, spc, N) {
   for (let k = 0; k < N; k++) { const p = re[k] * re[k] + im[k] * im[k]; sum += p; if (p > bp) { bp = p; best = k; } }
   const mean = sum / N;
   // the synthesis/dechirp convention mirrors the FFT bin: N-k is the symbol value
-  return { bin: (N - best) % N, rawBin: best, power: bp, snr: mean > 0 ? bp / mean : 0, spectrum: Array.from(re, (v, i) => +(10 * Math.log10(re[i] * re[i] + im[i] * im[i] + 1e-9)).toFixed(1)) };
+  const out = { bin: (N - best) % N, rawBin: best, power: bp, snr: mean > 0 ? bp / mean : 0 };
+  if (withSpectrum) out.spectrum = Array.from(re, (v, i) => +(10 * Math.log10(re[i] * re[i] + im[i] * im[i] + 1e-9)).toFixed(1));
+  return out;
 }
 
 function analyze(buf, opts = {}) {
@@ -79,7 +81,8 @@ function analyze(buf, opts = {}) {
     ok: true, sf, bw, rate, N, spc: +spc.toFixed(2), symbolUs: +(N / bw * 1e6).toFixed(1),
     preamble: bestPre, preambleAt: preAt, data,
     symbols: syms.slice(0, 32).map((s) => s.bin),
-    spectrum: syms[Math.min(dataStart, syms.length - 1)] ? syms[Math.min(dataStart, syms.length - 1)].spectrum : [],
+    spectrum: dataStart < syms.length
+      ? symbolPeak(buf, dataStart * symSamples, spc, N, true).spectrum : [],
     note: `前导码 ${bestPre} 符号，解出 ${data.length} 个数据符号`,
   };
 }
