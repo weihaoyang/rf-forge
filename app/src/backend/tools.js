@@ -6,12 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const envMgr = require('./env');
 
+const ROOT = path.join(__dirname, '..', '..', '..'); // repository root, portable
 const CACHE_WAV = path.join(__dirname, '..', '..', 'cache', 'fm_record.wav').replace(/\\/g, '/');
 const SEARCH_DIRS = [
   ...(process.env.RF_FORGE_TOOL_DIRS || '').split(path.delimiter).filter(Boolean),
-  'F:\\gps\\tools\\hackrf',
-  'F:\\gps\\tools',
-  'F:\\pluto',
+  path.join(ROOT, 'tools', 'hackrf'),
+  path.join(ROOT, 'tools'),
+  path.join(ROOT, '..', 'pluto'),
   'C:\\Program Files',
   'C:\\Program Files (x86)',
   process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Programs') : null,

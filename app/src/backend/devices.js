@@ -5,11 +5,14 @@ const fs = require('fs');
 const path = require('path');
 const { SerialPort } = require('serialport');
 
+// all paths are repo/sibling-relative; override individually via RF_FORGE_* env vars
+const ROOT = path.join(__dirname, '..', '..', '..');
+const PLUTO = path.join(ROOT, '..', 'pluto');
 const TOOLS = {
-  gpsSim: 'F:\\pluto\\gps-sdr-sim\\gps-sdr-sim.exe',
-  plutoplayer: 'F:\\pluto\\gps-sdr-sim\\player\\plutoplayer.exe',
-  iioInfo: 'F:\\gps\\tools\\libiio-win\\Windows-VS-2022-x64\\Release\\iio_info.exe',
-  hackrfDir: 'F:\\gps\\tools\\hackrf',
+  gpsSim: process.env.RF_FORGE_GPS_SIM || path.join(PLUTO, 'gps-sdr-sim', 'gps-sdr-sim.exe'),
+  plutoplayer: process.env.RF_FORGE_PLUTOPLAYER || path.join(PLUTO, 'gps-sdr-sim', 'player', 'plutoplayer.exe'),
+  iioInfo: process.env.RF_FORGE_IIO_INFO || path.join(ROOT, 'tools', 'libiio-win', 'Windows-VS-2022-x64', 'Release', 'iio_info.exe'),
+  hackrfDir: process.env.RF_FORGE_HACKRF_DIR || path.join(ROOT, 'tools', 'hackrf'),
 };
 
 function exists(p) { try { return !!p && fs.existsSync(p); } catch { return false; } }

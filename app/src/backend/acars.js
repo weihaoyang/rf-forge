@@ -102,4 +102,4 @@ function selftest() {
   return r;
 }
 
-module.exports = { decodeSamples, decode, selftest, synth };
+module.exports = { decodeSamples, decode, selftest, synth, fcs };

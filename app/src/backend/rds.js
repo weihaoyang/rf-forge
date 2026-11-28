@@ -154,4 +154,4 @@ function selftest() {
   return r;
 }
 
-module.exports = { decodeSamples, decode, selftest, synthGroup };
+module.exports = { decodeSamples, decode, selftest, synthGroup, OFFSET };

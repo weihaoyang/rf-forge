@@ -240,7 +240,7 @@ npx electron . --remote-debugging-port=19333
 
 ## 开发 / 测试
 
-核心算法（测向、4FSK 检测、信号发生器、IQ 分析、星座图 / EVM、频谱测量、SigMF 读写、WAV I/O、SSB、DCS、APRS、RTTY、DTMF、脉冲、POCSAG、Morse、LoRa、IQ 转换、ACARS、RDS、FIR、AIS）共 **23 项不依赖硬件**的自动化测试，可直接运行：
+核心算法（测向、4FSK 检测、信号发生器、IQ 分析、星座图 / EVM、频谱测量、SigMF 读写、WAV I/O、SSB、DCS、APRS、RTTY、DTMF、脉冲、POCSAG、Morse、LoRa、IQ 转换、ACARS、RDS、FIR、AIS）共 **36 项不依赖硬件**的自动化测试（含 13 项独立黄金向量：CRC-16/X-25 0x906E、ITU Morse 码表、ITA2 表、EBU RDS 偏移字、Golay(23,12) 码字、解析 sinc 系数、固定 AX.25/AIS 帧、手建脉冲/IQ/FSK 信号），可直接运行：
 
 ```bash
 node --test tests/*.test.js

@@ -132,4 +132,4 @@ function selftest() {
   return r;
 }
 
-module.exports = { analyze, analyzeFile, selftest, synth };
+module.exports = { analyze, analyzeFile, selftest, synth, symbolPeak };

@@ -219,4 +219,4 @@ function selftestSouth() {
   return r;
 }
 
-module.exports = { readWav: decode, decodeSamples, selftest, selftestSouth, fcs };
+module.exports = { readWav: decode, decodeSamples, selftest, selftestSouth, fcs, parseFrame };

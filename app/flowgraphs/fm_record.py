@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # fm_record.py - headless WBFM receiver: Pluto -> audio WAV file
 #   usage: fm_record.py <output.wav> [freq_hz] [seconds]
+import os
 import sys
 from gnuradio import gr, blocks, analog, soapy
 
@@ -31,7 +32,7 @@ class fg(gr.top_block):
 
 
 if __name__ == '__main__':
-    out = sys.argv[1] if len(sys.argv) > 1 else 'F:/gps/app/cache/fm_record.wav'
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cache', 'fm_record.wav')
     freq = float(sys.argv[2]) if len(sys.argv) > 2 else 97400000
     sec = float(sys.argv[3]) if len(sys.argv) > 3 else 10.0
     tb = fg(out, freq, sec)

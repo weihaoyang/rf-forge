@@ -16,8 +16,9 @@ function plutoPresent() {
   });
 }
 
-// override with RF_FORGE_IIO_DIR when running on another machine
-const IIO_DIR = process.env.RF_FORGE_IIO_DIR || 'F:\\pluto\\deps\\libiio\\Windows-MinGW-W64';
+// repo-relative by default; override with RF_FORGE_IIO_DIR on other machines
+const IIO_DIR = process.env.RF_FORGE_IIO_DIR
+  || path.join(__dirname, '..', '..', '..', '..', 'pluto', 'deps', 'libiio', 'Windows-MinGW-W64');
 const ATTR_EXE = path.join(IIO_DIR, 'iio_attr.exe');
 const READDEV_EXE = path.join(IIO_DIR, 'iio_readdev.exe');
 
