@@ -1069,6 +1069,134 @@
       </div>
     </div>
 
+    <!-- ============ Tool: ACARS messages ============ -->
+    <div id="view-acars" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">ACARS 航空报文</div>
+            <div class="hint" style="margin:0">ARINC 618：2400 baud FSK（mark 2400 / space 1200）→ NRZI → 去填充 → HDLC 帧 → FCS-16 → 报文文本。合成报文自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="ac-selftest" class="btn btn-sm">算法自测</button>
+            <button id="ac-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar"><label class="grow">WAV 录音<select id="ac-file"></select></label></div>
+        <div id="ac-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">报文列表</div>
+            <div class="table-wrap"><table class="data-table" id="ac-table"><thead><tr><th>#</th><th>CRC</th><th>标签</th><th>地址</th><th>报文</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">帧详情 / 原始 HEX</div>
+            <div class="kv"><span>标签</span><b id="ac-d-label">—</b></div>
+            <div class="kv"><span>地址</span><b id="ac-d-addr">—</b></div>
+            <div class="kv"><span>CRC</span><b id="ac-d-crc">—</b></div>
+            <pre id="ac-d-hex" style="max-height:170px">(选择报文)</pre>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解码统计</div>
+            <div class="st-lines"><span>帧数 / CRC 有效</span><b id="ac-st-frames">—</b></div>
+            <div class="st-lines"><span>比特 / 字节</span><b id="ac-st-bits">—</b></div>
+            <div class="st-lines"><span>每比特采样</span><b id="ac-st-spb">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="ac-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解码日志</div>
+        <pre id="ac-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: RDS broadcast data ============ -->
+    <div id="view-rds" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">RDS 广播数据</div>
+            <div class="hint" style="margin:0">FM 57 kHz 子载波 DBPSK（1187.5 baud）→ 26 位块（16 数据 + 10 偏移字）→ 组解析：PI / PS 台名 / RadioText / PTY。需采样率 ≥120 kHz 的录音。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="rd-selftest" class="btn btn-sm">算法自测</button>
+            <button id="rd-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="rds-hero">
+          <div><span>PI 码</span><b id="rd-pi">—</b></div>
+          <div><span>PS 台名</span><b id="rd-ps">—</b></div>
+          <div class="grow"><span>RadioText</span><b id="rd-rt">—</b></div>
+        </div>
+        <div class="sdr-toolbar"><label class="grow">WAV 录音（≥120 kHz）<select id="rd-file"></select></label></div>
+        <div id="rd-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">RDS 组</div>
+            <div class="table-wrap"><table class="data-table" id="rd-table"><thead><tr><th>#</th><th>PI</th><th>类型</th><th>PTY</th><th>字符</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">组结构</div>
+            <div id="rd-blocks" class="code-grid" style="grid-template-columns:repeat(4,1fr)"></div>
+            <div class="kv" style="margin-top:8px"><span>偏移字</span><b>A 0FC · B 198 · C 168 · D 1B4</b></div>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解码状态</div>
+            <div class="st-lines"><span>组数 / 比特</span><b id="rd-st-groups">—</b></div>
+            <div class="st-lines"><span>采样率 / 时长</span><b id="rd-st-rate">—</b></div>
+            <div class="st-lines"><span>子载波 / 波特率</span><b>57 kHz / 1187.5</b></div>
+            <div class="st-lines"><span>状态</span><b id="rd-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解码日志</div>
+        <pre id="rd-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: FIR filter designer ============ -->
+    <div id="view-fir" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">FIR 滤波器设计器</div>
+            <div class="hint" style="margin:0">窗函数法线性相位 FIR：低通/高通/带通/陷波，矩形/Hann/Hamming/Blackman 窗。实时频响、相位与系数表。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="fir-selftest" class="btn btn-sm">算法自测</button>
+            <button id="fir-run" class="btn btn-go2">设计滤波器</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label>类型<select id="fir-kind"><option value="lowpass">低通</option><option value="highpass">高通</option><option value="bandpass">带通</option><option value="notch">陷波</option></select></label>
+          <label>截止 f1 (×fs)<input id="fir-f1" type="number" step="0.01" value="0.2" /></label>
+          <label>截止 f2 (×fs)<input id="fir-f2" type="number" step="0.01" value="0.35" /></label>
+          <label>抽头数<input id="fir-taps" type="number" value="64" /></label>
+          <label>窗函数<select id="fir-win"><option value="hamming" selected>Hamming</option><option value="hann">Hann</option><option value="blackman">Blackman</option><option value="rectangular">矩形</option></select></label>
+        </div>
+        <div id="fir-note" class="note"></div>
+        <div class="tools-section-title">幅频响应（dB）</div>
+        <canvas id="fir-mag" height="200"></canvas>
+        <div class="tools-section-title">相频响应（°）</div>
+        <canvas id="fir-phase" height="140"></canvas>
+        <div class="comms-grid" style="margin-top:10px">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">系数（前 32 抽头）<button id="fir-copy" class="btn btn-xs">复制全部</button></div>
+            <div class="table-wrap" style="max-height:240px"><table class="data-table" id="fir-table"><thead><tr><th>n</th><th>h[n]</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">设计参数</div>
+            <div class="kv"><span>类型 / 窗</span><b id="fir-d-kind">—</b></div>
+            <div class="kv"><span>抽头数</span><b id="fir-d-taps">—</b></div>
+            <div class="kv"><span>截止频率</span><b id="fir-d-cut">—</b></div>
+            <div class="kv"><span>通带 / 阻带（自测）</span><b id="fir-d-test">—</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">设计日志</div>
+        <pre id="fir-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -1131,5 +1259,6 @@
 <script src="comms_panel.js"></script>
 <script src="commex_panel.js"></script>
 <script src="commex2_panel.js"></script>
+<script src="commex3_panel.js"></script>
 </body>
 </html>

@@ -531,3 +531,13 @@ pre {
 .fmt-card span { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
 .fmt-card i { display: block; font-style: normal; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 4px; }
 .fmt-card.on { border-color: var(--accent-line); background: var(--accent-bg); }
+#fir-mag, #fir-phase { display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+#fir-mag { height: 200px; } #fir-phase { height: 140px; margin-top: 6px; }
+.rds-hero { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 10px; }
+.rds-hero > div {
+  border: 1px solid var(--line); border-radius: 11px; padding: 10px 14px; background: var(--surface);
+  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+}
+.rds-hero span { font-size: 10.5px; color: var(--dim); letter-spacing: .07em; }
+.rds-hero b { font-family: var(--mono); font-size: 22px; font-weight: 600; color: var(--accent-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rds-hero .grow b { font-size: 15px; }

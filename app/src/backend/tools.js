@@ -40,6 +40,9 @@ const BUILTIN = [
   { id: 'morse', name: 'Morse 电码', desc: 'CW 摩尔斯电码译码：自动测频、点划/间隔判决、WPM 估计、码表速查，含 SOS 合成自测', view: 'morse' },
   { id: 'lora', name: 'LoRa CSS 解调', desc: 'LoRa 线性调频扩频：去斜频率估计、前导码/同步/SFD、符号值提取，含 SF7 合成自测', view: 'lora' },
   { id: 'iqconv', name: 'IQ 格式转换', desc: 'cs16 / cs8 / cf32 / cf64 互转，保留元数据，含无损往返自测', view: 'iqconv' },
+  { id: 'acars', name: 'ACARS 报文', desc: '航空 ACARS 2400 baud FSK：HDLC 帧 + FCS + 报文/标签/地址，含合成报文自测', view: 'acars' },
+  { id: 'rds', name: 'RDS 广播数据', desc: 'FM 57 kHz 子载波 DBPSK 解码：PI / PS 台名 / RadioText / PTY，含合成组自测（需 ≥120 kHz 录音）', view: 'rds' },
+  { id: 'fir', name: 'FIR 滤波器设计', desc: '窗函数法低通/高通/带通/陷波 FIR：频响曲线、相位、系数导出，含 65 抽头自测', view: 'fir' },
 ];
 
 const CLI = [

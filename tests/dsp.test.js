@@ -24,6 +24,9 @@ const pocsag = require('../app/src/backend/pocsag');
 const morse = require('../app/src/backend/morse');
 const lora = require('../app/src/backend/lora');
 const iqconvert = require('../app/src/backend/iqconvert');
+const acars = require('../app/src/backend/acars');
+const rds = require('../app/src/backend/rds');
+const firdesign = require('../app/src/backend/firdesign');
 
 test('DF phase interferometry resolves synthetic 35 degrees', () => {
   const r = df.selftest();
@@ -176,4 +179,28 @@ test('IQ format converter roundtrip is lossless', () => {
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.equal(r.maxErr, 0);
   assert.equal(r.samples, 100);
+});
+
+test('ACARS 2400-baud frame decode recovers message with valid CRC', () => {
+  const r = acars.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.frames.length, 1);
+  assert.equal(r.frames[0].crcOk, true);
+  assert.equal(r.frames[0].text, 'ACARS TEST MESSAGE');
+});
+
+test('RDS DBPSK decode recovers PI and PS from synthetic group', () => {
+  const r = rds.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.pi, '0x1234');
+  assert.equal(r.ps, 'ABCD');
+});
+
+test('FIR windowed-sinc lowpass has flat passband and deep stopband', () => {
+  const r = firdesign.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.taps, 65);
+  assert.ok(r.passDb > -3, `pass=${r.passDb}`);
+  assert.ok(r.stopDb < -30, `stop=${r.stopDb}`);
+  assert.equal(r.coefficients.length, 65);
 });

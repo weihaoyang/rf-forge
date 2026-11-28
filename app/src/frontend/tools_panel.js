@@ -35,6 +35,9 @@
     { name: 'Morse 自测', icon: '·', builtin: 'morse', run: 'mo-selftest' },
     { name: 'LoRa 自测', icon: '≋', builtin: 'lora', run: 'lr-selftest' },
     { name: 'IQ 转换自测', icon: '⇄', builtin: 'iqconv', run: 'ic-selftest' },
+    { name: 'ACARS 自测', icon: '✈', builtin: 'acars', run: 'ac-selftest' },
+    { name: 'RDS 自测', icon: '◉', builtin: 'rds', run: 'rd-selftest' },
+    { name: 'FIR 自测', icon: '⌇', builtin: 'fir', run: 'fir-selftest' },
   ];
 
   function renderQuick() {

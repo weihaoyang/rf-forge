@@ -25,6 +25,9 @@ const pocsag = require('./pocsag');
 const morse = require('./morse');
 const lora = require('./lora');
 const iqconvert = require('./iqconvert');
+const acars = require('./acars');
+const rds = require('./rds');
+const firdesign = require('./firdesign');
 const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
@@ -145,6 +148,12 @@ function register(win) {
   ipcMain.handle('iqconv:convert', (_e, p) => iqconvert.convertFile(p && p.name, p && p.src, p && p.dst));
   ipcMain.handle('iqconv:selftest', () => iqconvert.selftest());
   ipcMain.handle('iqconv:list', () => iqanalyze.list());
+  ipcMain.handle('acars:analyze', (_e, p) => acars.decode(p && p.name));
+  ipcMain.handle('acars:selftest', () => acars.selftest());
+  ipcMain.handle('rds:analyze', (_e, p) => rds.decode(p && p.name));
+  ipcMain.handle('rds:selftest', () => rds.selftest());
+  ipcMain.handle('fir:design', (_e, p) => firdesign.design(p || {}));
+  ipcMain.handle('fir:selftest', () => firdesign.selftest());
 
   // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
   ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {
