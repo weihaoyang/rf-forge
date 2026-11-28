@@ -1,13 +1,13 @@
 {
-  "name": "gnss-forge",
+  "name": "rf-forge",
   "version": "1.0.0",
-  "description": "GNSS Forge - One-click GPS spoofing & simulation workbench (PlutoSDR + u-blox)",
+  "description": "RF Forge - full-featured local SDR workbench (GNSS spoofing, spectrum, decoders, counters-UAS tools)",
   "main": "main.js",
   "scripts": {
     "start": "electron ."
   },
   "author": "weihaoyang",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "devDependencies": {
     "electron": "^37.0.0"
   },
