@@ -24,6 +24,7 @@ const BUILTIN = [
   { id: 'selftest', name: '环回自检', desc: '单进程全双工闭环：1 GHz CW + 445 MHz NFM/CTCSS，验证 TX/RX/频谱/解调整条链路', view: 'selftest' },
   { id: 'siggen', name: '信号发生器', desc: '生成 CW / 双音 / 噪声 / 扫频 / FM+亚音 IQ，一键送入重放库发射', view: 'siggen' },
   { id: 'iqview', name: 'IQ 离线分析', desc: '对任意录制/生成的 IQ 文件做离线 FFT、瀑布图与峰值频率分析', view: 'iqview' },
+  { id: 'droneid', name: 'DroneID 侦测', desc: 'DJI OcuSync 2.0 DroneID：序列号、无人机/飞手位置解码（原生 C 库，需 ≥25 MSPS 采集）', view: 'droneid' },
 ];
 
 const CLI = [

@@ -21,6 +21,7 @@
     { name: '寻呼解码', icon: '✉', tool: 'multimon', preset: 'POCSAG 寻呼解码' },
     { name: 'AIS 设备扫描', icon: '⚓', tool: 'aiscatcher', preset: '列出 SDR 设备' },
     { name: '环回自检', icon: '⟳', builtin: 'selftest' },
+    { name: 'DroneID 侦测', icon: '◆', builtin: 'droneid' },
   ];
 
   function renderQuick() {
@@ -32,9 +33,9 @@
       b.appendChild(el('i', '', q.icon));
       b.appendChild(document.createTextNode(q.name));
       b.onclick = () => {
-        if (q.builtin === 'selftest') {
-          Shell.switchView('selftest');
-          const r = $('st-run');
+        if (q.builtin === 'selftest' || q.builtin === 'droneid') {
+          Shell.switchView(q.builtin);
+          const r = $(q.builtin === 'selftest' ? 'st-run' : 'di-run');
           if (r) setTimeout(() => r.click(), 150);
         } else {
           window.dispatchEvent(new CustomEvent('tool:quick', { detail: q }));

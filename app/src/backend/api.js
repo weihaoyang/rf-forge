@@ -9,6 +9,7 @@ const envMgr = require('./env');
 const selftest = require('./selftest');
 const signalgen = require('./signalgen');
 const iqanalyze = require('./iqanalyze');
+const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
 const { Orchestrator } = require('./orchestrator');
@@ -79,6 +80,28 @@ function register(win) {
   ipcMain.handle('siggen:generate', (_e, p) => signalgen.generate(p || {}));
   ipcMain.handle('iq:list', () => iqanalyze.list());
   ipcMain.handle('iq:analyze', (_e, p) => iqanalyze.analyze(p && p.name));
+
+  // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
+  ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {
+    const script = path.join(__dirname, 'droneid_capture.py');
+    const args = [script,
+      '--freq', String(Math.round((p && p.freq) || 2429500000)),
+      '--rate', String(Math.round((p && p.rate) || 25000000)),
+      '--seconds', String((p && p.seconds) || 1.0),
+    ];
+    const proc = spawn('python', args, { windowsHide: true });
+    let out = '';
+    proc.stdout.on('data', (d) => { out += d.toString(); });
+    proc.stderr.on('data', (d) => { out += d.toString(); });
+    const t = setTimeout(() => { try { proc.kill(); } catch {} }, 90000);
+    proc.on('exit', () => {
+      clearTimeout(t);
+      const line = out.split(/\r?\n/).find((l) => l.startsWith('DRONEID_RESULT '));
+      if (!line) return resolve({ ok: false, error: out.slice(-500) || '无输出' });
+      try { resolve(JSON.parse(line.slice('DRONEID_RESULT '.length))); }
+      catch (e) { resolve({ ok: false, error: e.message }); }
+    });
+  }));
 
   // ---- RF loopback self-test (TX -> air -> RX, single process) ----
   ipcMain.handle('selftest:run', async () => {
