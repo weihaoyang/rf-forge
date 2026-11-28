@@ -4,7 +4,8 @@
   "description": "RF Forge - full-featured local SDR workbench (GNSS spoofing, spectrum, decoders, counters-UAS tools)",
   "main": "main.js",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --test ../tests/*.test.js"
   },
   "author": "weihaoyang",
   "license": "AGPL-3.0-or-later",

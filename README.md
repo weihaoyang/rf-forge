@@ -4,6 +4,10 @@
 
 > 纯本地 Electron 应用。无云端、无账号、无遥测。数据全部留在你的机器上。
 
+![工具集首页](docs/toolbox.png)
+
+![一键环回自检](docs/selftest.png)
+
 ---
 
 ## 为什么做这个
@@ -164,6 +168,20 @@ npx electron . --remote-debugging-port=19333
 | 相位干涉测向 | Pluto 只有 1 路 RX（TX+RX 天线 ≠ 2 路 RX） | USRP / LimeSDR 双通道 SDR |
 | DMR/PDT | 实现的是 4FSK 信号检测，非完整语音编解码 | 需要协议级工程 |
 | 5.8 GHz 图传 | 超出 Pluto 频率范围（325 MHz–3.8 GHz） | 外部下变频 / 其他 SDR |
+
+---
+
+## 开发 / 测试
+
+核心算法（测向、4FSK 检测、信号发生器、IQ 分析）有**不依赖硬件**的自动化测试，可直接运行：
+
+```bash
+node --test tests/*.test.js
+# 或
+cd app && npm test
+```
+
+GitHub Actions 在每次 push / PR 时自动跑同一套测试（见 `.github/workflows/test.yml`）。硬件相关能力（GNSS 锁定、RF 环回、CTCSS）请使用工具内的「环回自检」按钮在运行现场验证——它们必须有 PlutoSDR + 天线才能跑。
 
 ---
 
