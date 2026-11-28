@@ -19,6 +19,9 @@ const ssb = require('./ssb');
 const dcs = require('./dcs');
 const aprs = require('./aprs');
 const rtty = require('./rtty');
+const dtmf = require('./dtmf');
+const pulse = require('./pulse');
+const pocsag = require('./pocsag');
 const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
@@ -124,6 +127,13 @@ function register(win) {
   ipcMain.handle('aprs:selftest', () => aprs.selftest());
   ipcMain.handle('rtty:analyze', (_e, p) => rtty.decode(p && p.name, p));
   ipcMain.handle('rtty:selftest', () => rtty.selftest());
+  ipcMain.handle('dtmf:analyze', (_e, p) => dtmf.decode(p && p.name));
+  ipcMain.handle('dtmf:selftest', () => dtmf.selftest());
+  ipcMain.handle('pulse:analyze', (_e, p) => pulse.analyzeFile(p && p.name, p));
+  ipcMain.handle('pulse:selftest', () => pulse.selftest());
+  ipcMain.handle('pulse:list', () => iqanalyze.list());
+  ipcMain.handle('pocsag:analyze', (_e, p) => pocsag.decode(p && p.name, p));
+  ipcMain.handle('pocsag:selftest', () => pocsag.selftest());
 
   // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
   ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {

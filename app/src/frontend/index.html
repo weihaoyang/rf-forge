@@ -808,6 +808,139 @@
       </div>
     </div>
 
+    <!-- ============ Tool: DTMF keypad decoder ============ -->
+    <div id="view-dtmf" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">DTMF 按键解码</div>
+            <div class="hint" style="margin:0">双音多频拨号：4 低频 + 4 高频 8 音 Goertzel，40 ms 窗 / 10 ms 步进，双音比判决 + 去抖。合成 "1590D#" 自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="dtmf-selftest" class="btn btn-sm">算法自测</button>
+            <button id="dtmf-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="dtmf-hero">
+          <div><span>解码拨号串</span><b id="dtmf-string">—</b></div>
+          <i id="dtmf-count" class="pill pill-dim">0 位</i>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">WAV 录音<select id="dtmf-file"></select></label>
+        </div>
+        <div id="dtmf-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst">
+            <div class="tools-section-title">拨号键盘（按键高亮）</div>
+            <div id="dtmf-keypad" class="dtmf-keypad"></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">8 音频谱电平</div>
+            <canvas id="dtmf-levels" height="200"></canvas>
+            <div id="dtmf-pair" class="kv" style="margin-top:6px"><span>当前音对</span><b>—</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">按键时序</div>
+        <div class="table-wrap"><table class="data-table" id="dtmf-table"><thead><tr><th>序号</th><th>按键</th><th>低频 Hz</th><th>高频 Hz</th><th>起始 s</th><th>时长 ms</th></tr></thead><tbody></tbody></table></div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解码统计</div>
+            <div class="st-lines"><span>位数 / 平均时长</span><b id="dtmf-st-count">—</b></div>
+            <div class="st-lines"><span>音频时长</span><b id="dtmf-st-dur">—</b></div>
+            <div class="st-lines"><span>分析帧</span><b id="dtmf-st-frames">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="dtmf-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解码日志</div>
+        <pre id="dtmf-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: pulse / radar analysis ============ -->
+    <div id="view-pulse" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">脉冲 / 雷达信号分析</div>
+            <div class="hint" style="margin:0">IQ 包络检波 → 阈值穿越检测：脉冲宽度 PW、重复周期 PRI、PRF、占空比。内置 15 脉冲（20 µs / 200 µs）合成自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="pulse-selftest" class="btn btn-sm">算法自测</button>
+            <button id="pulse-run" class="btn btn-go2">分析文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">IQ 文件<select id="pulse-file"></select></label>
+          <label>阈值 dB<input id="pulse-thr" type="number" value="-12" /></label>
+          <label>包络块大小<input id="pulse-block" type="number" value="8" /></label>
+        </div>
+        <div id="pulse-note" class="note"></div>
+        <div class="tools-section-title">功率包络 / 脉冲检测</div>
+        <canvas id="pulse-env" height="180"></canvas>
+        <div class="tools-section-title">PRI 分布</div>
+        <canvas id="pulse-pri" height="140"></canvas>
+        <div class="comms-grid" style="margin-top:10px">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">脉冲列表</div>
+            <div class="table-wrap" style="max-height:240px"><table class="data-table" id="pulse-table"><thead><tr><th>#</th><th>起始 µs</th><th>宽度 µs</th><th>峰值 dB</th><th>PRI µs</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">统计</div>
+            <div class="kv"><span>脉冲数</span><b id="pu-n">—</b></div>
+            <div class="kv"><span>PW 均值 / 范围</span><b id="pu-pw">—</b></div>
+            <div class="kv"><span>PRI 均值 / 范围</span><b id="pu-pri">—</b></div>
+            <div class="kv"><span>PRF</span><b id="pu-prf">—</b></div>
+            <div class="kv"><span>占空比</span><b id="pu-duty">—</b></div>
+            <div class="kv"><span>采样率 / 时长</span><b id="pu-rate">—</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">分析日志</div>
+        <pre id="pulse-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: POCSAG pager ============ -->
+    <div id="view-pocsag" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">POCSAG 寻呼解码</div>
+            <div class="hint" style="margin:0">512 / 1200 / 2400 baud FSK 寻呼：前导码 + 0x7CD215D8 同步 + 32 位码字，地址/功能码与 5 位消息字符。合成寻呼自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="ps-selftest" class="btn btn-sm">算法自测</button>
+            <button id="ps-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">WAV 录音<select id="ps-file"></select></label>
+          <label>波特率<select id="ps-baud"><option value="512">512</option><option value="1200" selected>1200</option><option value="2400">2400</option></select></label>
+        </div>
+        <div id="ps-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">寻呼消息</div>
+            <div class="table-wrap"><table class="data-table" id="ps-table"><thead><tr><th>#</th><th>地址</th><th>功能</th><th>消息</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">码字 / 同步状态</div>
+            <canvas id="ps-words" height="170"></canvas>
+            <div class="kv" style="margin-top:6px"><span>同步码字</span><b id="ps-sync">—</b></div>
+            <div class="kv"><span>空闲码字</span><b id="ps-idle">—</b></div>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解码统计</div>
+            <div class="st-lines"><span>消息 / 字符</span><b id="ps-st-msg">—</b></div>
+            <div class="st-lines"><span>码字 / 比特</span><b id="ps-st-words">—</b></div>
+            <div class="st-lines"><span>同步次数</span><b id="ps-st-sync">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="ps-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解码日志</div>
+        <pre id="ps-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -868,5 +1001,6 @@
 <script src="dmr_panel.js"></script>
 <script src="analysis_panel.js"></script>
 <script src="comms_panel.js"></script>
+<script src="commex_panel.js"></script>
 </body>
 </html>

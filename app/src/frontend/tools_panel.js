@@ -29,6 +29,9 @@
     { name: 'DCS 自测', icon: '◈', builtin: 'dcs', run: 'dcs-selftest' },
     { name: 'APRS 自测', icon: '✉', builtin: 'aprs', run: 'aprs-selftest' },
     { name: 'RTTY 自测', icon: '⌨', builtin: 'rtty', run: 'rtty-selftest' },
+    { name: 'DTMF 自测', icon: '☎', builtin: 'dtmf', run: 'dtmf-selftest' },
+    { name: '脉冲自测', icon: '⌁', builtin: 'pulse', run: 'pulse-selftest' },
+    { name: '寻呼自测', icon: '✆', builtin: 'pocsag', run: 'ps-selftest' },
   ];
 
   function renderQuick() {

@@ -34,6 +34,9 @@ const BUILTIN = [
   { id: 'dcs', name: 'DCS 数字亚音', desc: 'CTCSS 50 音 + DCS 512 码 Golay(23,12) 相关解码，含合成 DCS 码自测', view: 'dcs' },
   { id: 'aprs', name: 'APRS 包解码', desc: 'Bell 202 AFSK 1200 / AX.25 UI 帧：CRC、呼号、路径、经纬度、符号，含合成帧自测', view: 'aprs' },
   { id: 'rtty', name: 'RTTY 电传', desc: 'FSK 170 Hz / 45.45 baud ITA2 Baudot 解码：调谐指示、码流、文本，含合成报文自测', view: 'rtty' },
+  { id: 'dtmf', name: 'DTMF 按键解码', desc: '8 音双频拨号解码：键盘高亮、电平条、按键时长/间隔统计，含合成拨号串自测', view: 'dtmf' },
+  { id: 'pulse', name: '脉冲 / 雷达分析', desc: 'IQ 包络检波 → 脉冲宽度 PW、重复周期 PRI、PRF、占空比，含 15 脉冲合成自测', view: 'pulse' },
+  { id: 'pocsag', name: 'POCSAG 寻呼', desc: '512/1200/2400 baud 寻呼解码：同步码字、地址/功能码、消息表，含合成寻呼自测', view: 'pocsag' },
 ];
 
 const CLI = [

@@ -18,6 +18,9 @@ const ssb = require('../app/src/backend/ssb');
 const dcs = require('../app/src/backend/dcs');
 const aprs = require('../app/src/backend/aprs');
 const rtty = require('../app/src/backend/rtty');
+const dtmf = require('../app/src/backend/dtmf');
+const pulse = require('../app/src/backend/pulse');
+const pocsag = require('../app/src/backend/pocsag');
 
 test('DF phase interferometry resolves synthetic 35 degrees', () => {
   const r = df.selftest();
@@ -123,4 +126,29 @@ test('RTTY ITA2 decode recovers synthetic text', () => {
   assert.equal(r.ok, true, JSON.stringify(r));
   assert.ok(r.text.includes('HELLO WORLD'));
   assert.equal(r.tune.length, 80);
+});
+
+test('DTMF decoder recovers synthetic dial string 1590D#', () => {
+  const r = dtmf.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.string, '1590D#');
+  assert.equal(r.count, 6);
+  assert.equal(r.levels.length, 8);
+});
+
+test('pulse analyzer recovers 15 synthetic radar pulses', () => {
+  const r = pulse.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.count, 15);
+  assert.ok(Math.abs(r.pw.mean - 20) < 6, `pw=${r.pw.mean}`);
+  assert.ok(Math.abs(r.pri.mean - 200) < 10, `pri=${r.pri.mean}`);
+  assert.ok(r.trace.length > 100);
+});
+
+test('POCSAG decoder recovers synthetic pager address and message', () => {
+  const r = pocsag.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.sync, true);
+  assert.equal(r.messages[0].address, '123456');
+  assert.equal(r.messages[0].text, 'RFFORGEALPHA');
 });

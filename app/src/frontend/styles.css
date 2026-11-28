@@ -492,3 +492,25 @@ pre {
   font-family: var(--mono); font-size: 14px; line-height: 1.7; color: var(--txt);
   letter-spacing: 1.2px; white-space: pre-wrap; word-break: break-all;
 }
+#dtmf-levels, #pulse-env, #pulse-pri, #ps-words {
+  display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+}
+#dtmf-levels { height: 200px; } #pulse-env { height: 180px; }
+#pulse-pri { height: 140px; margin-top: 6px; } #ps-words { height: 170px; }
+.dtmf-hero {
+  display: flex; align-items: center; gap: 14px; border: 1px solid var(--accent-line);
+  border-radius: 12px; padding: 10px 16px; background: var(--accent-bg);
+}
+.dtmf-hero span { font-size: 11px; color: var(--dim); letter-spacing: .08em; }
+.dtmf-hero b { font-family: var(--mono); font-size: 30px; font-weight: 600; color: var(--accent-ink); letter-spacing: 3px; }
+.dtmf-hero i { margin-left: auto; font-style: normal; }
+.dtmf-keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.dtmf-key {
+  border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2);
+  height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 17px; font-weight: 600; color: var(--txt-2);
+  transition: background .1s, border-color .1s, color .1s;
+}
+.dtmf-key small { font-size: 9px; color: var(--muted); font-weight: 400; margin-top: 1px; }
+.dtmf-key.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.dtmf-key.on small { color: #d6f0e7; }
