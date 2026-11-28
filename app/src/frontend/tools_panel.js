@@ -25,6 +25,10 @@
     { name: '星座图自测', icon: '◇', builtin: 'constellation', run: 'cs-selftest' },
     { name: '频谱测量自测', icon: '▤', builtin: 'measure', run: 'ms-selftest' },
     { name: 'SigMF 格式自测', icon: '▧', builtin: 'sigmf', run: 'sf-selftest' },
+    { name: 'SSB 自测', icon: '⌁', builtin: 'ssb', run: 'ssb-selftest' },
+    { name: 'DCS 自测', icon: '◈', builtin: 'dcs', run: 'dcs-selftest' },
+    { name: 'APRS 自测', icon: '✉', builtin: 'aprs', run: 'aprs-selftest' },
+    { name: 'RTTY 自测', icon: '⌨', builtin: 'rtty', run: 'rtty-selftest' },
   ];
 
   function renderQuick() {

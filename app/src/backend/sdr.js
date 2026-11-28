@@ -6,6 +6,7 @@
 const { spawn, execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const { SsbDemod } = require('./ssb');
 
 /** true if the PlutoSDR IIO interface is physically connected right now */
 function plutoPresent() {
@@ -90,13 +91,14 @@ const CTCSS_TONES = [67.0, 69.3, 71.9, 74.4, 77.0, 79.7, 82.5, 85.4, 88.5, 91.5,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 class SdrEngine {
-  constructor({ onFft = () => {}, onAudio = () => {}, onLog = () => {}, onScan = () => {}, onCtcss = () => {}, onRecord = () => {}, onError = () => {} } = {}) {
+  constructor({ onFft = () => {}, onAudio = () => {}, onLog = () => {}, onScan = () => {}, onCtcss = () => {}, onRecord = () => {}, onSignal = () => {}, onError = () => {} } = {}) {
     this.onFft = onFft;
     this.onAudio = onAudio;
     this.onLog = onLog;
     this.onScan = onScan;
     this.onCtcss = onCtcss;
     this.onRecord = onRecord;
+    this.onSignal = onSignal;
     this.onError = onError;
     this._scan = null;
     this._ctcssRing = new Float32Array(24000);
@@ -139,7 +141,7 @@ class SdrEngine {
     const freq = Number(cfg.freq) || 100e6;
     const rate = Number(cfg.rate) || 2.4e6;
     const gain = Number.isFinite(Number(cfg.gain)) ? Number(cfg.gain) : 40;
-    const mode = ['fm', 'nfm', 'am', 'scan'].includes(cfg.mode) ? cfg.mode : 'spec';
+    const mode = ['fm', 'nfm', 'am', 'scan', 'usb', 'lsb'].includes(cfg.mode) ? cfg.mode : 'spec';
     if (freq < 70e6 || freq > 3800e6) {
       return { ok: false, error: `频率 ${(freq / 1e6).toFixed(3)} MHz 超出 PlutoSDR 范围（70–3800 MHz）` };
     }
@@ -170,6 +172,10 @@ class SdrEngine {
     this._audioGain = 1;
     this._envMean = 0;
     this._deemph = 0;
+    this._ssb = (mode === 'usb' || mode === 'lsb')
+      ? new SsbDemod({ rate, sideband: mode, bfo: Number(cfg.bfo) || 0, bandwidth: Number(cfg.bandwidth) || 2800, agc: false })
+      : null;
+    this._sigNext = 0;
     this._nfmLP = 0;
     this._outCount = 0;
     this._startedAt = Date.now();
@@ -318,21 +324,26 @@ class SdrEngine {
     const mode = this.cfg.mode;
     const fm = mode === 'fm' || mode === 'nfm';
     const nfm = mode === 'nfm';
+    const ssb = mode === 'usb' || mode === 'lsb';
     const decim = this._decim;
     // NFM: ±5 kHz deviation; WBFM: ±75 kHz
     const devScale = nfm ? (rate / (2 * Math.PI * 5000)) : 2.4;
+    let sigSum = 0;
     for (let i = 0; i < N; i++) {
       const I = frame.readInt16LE(i * 4);
       const Q = frame.readInt16LE(i * 4 + 2);
+      sigSum += I * I + Q * Q;
       let s;
-      if (fm) {
+      if (ssb) {
+        s = this._ssb.push(I / 2048, Q / 2048);
+      } else if (fm) {
         const ph = Math.atan2(Q, I);
         let d = this._prevPhase == null ? 0 : ph - this._prevPhase;
         this._prevPhase = ph;
         if (d > Math.PI) d -= 2 * Math.PI;
         else if (d < -Math.PI) d += 2 * Math.PI;
         s = d * devScale;
-      } else {
+      } else if (!ssb) {
         s = Math.sqrt(I * I + Q * Q) / 2048;
       }
       this._fmAcc += s;
@@ -357,8 +368,8 @@ class SdrEngine {
             this._deemph += (x - this._deemph) * 0.34;
             x = this._deemph;
           }
-        } else {
-          // DC block + AGC
+        } else if (!ssb) {
+          // DC block + AGC (AM only; SSB handles its own DC/AGC)
           this._envMean += (x - this._envMean) * 0.0008;
           x = (x - this._envMean) * Math.max(0.5, Math.min(30, 0.25 / (this._envMean + 1e-6)));
         }
@@ -372,6 +383,15 @@ class SdrEngine {
     if (nfm && Date.now() >= this._ctcssNext) {
       this._ctcssNext = Date.now() + 600;
       this._detectCtcss();
+    }
+    // signal strength / instrument telemetry (~8 Hz)
+    if (Date.now() >= this._sigNext) {
+      this._sigNext = Date.now() + 120;
+      this.onSignal({
+        mode,
+        db: +(10 * Math.log10(sigSum / (N * 2048 * 2048) + 1e-12)).toFixed(1),
+        ssb: ssb ? { bfo: this._ssb.bfo, bandwidth: this._ssb.bandwidth, gain: +this._ssb.gain.toFixed(2), sideband: this._ssb.sideband } : null,
+      });
     }
     // slow audio AGC (removes residual level drift)
     if (this._frame % 50 === 0 && this._audio.length) {

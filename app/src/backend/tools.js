@@ -30,6 +30,10 @@ const BUILTIN = [
   { id: 'constellation', name: '星座图 / EVM', desc: '数字信号分析：QPSK / 16QAM / 64QAM 自动识别、星座散点图、EVM 与信噪比估计', view: 'constellation' },
   { id: 'measure', name: '频谱测量', desc: '频谱仪式测量：信道功率、占用带宽 OBW(99%)、邻道功率比 ACPR、峰均比 PAPR', view: 'measure' },
   { id: 'sigmf', name: 'SigMF 格式', desc: 'SigMF v1.0.0 标准 IQ 元数据读写：把录制文件导出为 .sigmf-meta/.sigmf-data 并校验', view: 'sigmf' },
+  { id: 'ssb', name: 'SSB 单边带', desc: 'USB/LSB 实时解调：BFO/通带/AGC/S 表/音频频谱/瀑布，含 700+1900 Hz 合成自测', view: 'ssb' },
+  { id: 'dcs', name: 'DCS 数字亚音', desc: 'CTCSS 50 音 + DCS 512 码 Golay(23,12) 相关解码，含合成 DCS 码自测', view: 'dcs' },
+  { id: 'aprs', name: 'APRS 包解码', desc: 'Bell 202 AFSK 1200 / AX.25 UI 帧：CRC、呼号、路径、经纬度、符号，含合成帧自测', view: 'aprs' },
+  { id: 'rtty', name: 'RTTY 电传', desc: 'FSK 170 Hz / 45.45 baud ITA2 Baudot 解码：调谐指示、码流、文本，含合成报文自测', view: 'rtty' },
 ];
 
 const CLI = [

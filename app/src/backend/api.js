@@ -14,6 +14,11 @@ const dmr = require('./dmr');
 const sigmf = require('./sigmf');
 const constellation = require('./constellation');
 const measure = require('./measure');
+const wav = require('./wav');
+const ssb = require('./ssb');
+const dcs = require('./dcs');
+const aprs = require('./aprs');
+const rtty = require('./rtty');
 const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
@@ -39,6 +44,7 @@ const sdr = new SdrEngine({
   onScan: (p) => send('sdr:scan', p),
   onCtcss: (p) => send('sdr:ctcss', p),
   onRecord: (p) => send('sdr:record', p),
+  onSignal: (p) => send('sdr:signal', p),
   onError: (msg) => send('sdr:error', { error: msg }),
 });
 
@@ -107,6 +113,17 @@ function register(win) {
   ipcMain.handle('measure:analyze', (_e, p) => measure.analyzeFile(p && p.name, p));
   ipcMain.handle('measure:selftest', () => measure.selftest());
   ipcMain.handle('measure:list', () => iqanalyze.list());
+
+  // ---- SSB / DCS / APRS / RTTY communication decoders ----
+  ipcMain.handle('ssb:selftest', () => ssb.selftest());
+  ipcMain.handle('wav:list', () => wav.list());
+  ipcMain.handle('dcs:analyze', (_e, p) => dcs.analyze(p && p.name));
+  ipcMain.handle('dcs:selftest', () => dcs.selftest());
+  ipcMain.handle('dcs:query', (_e, p) => dcs.queryCode(p && p.code));
+  ipcMain.handle('aprs:analyze', (_e, p) => aprs.readWav(p && p.name));
+  ipcMain.handle('aprs:selftest', () => aprs.selftest());
+  ipcMain.handle('rtty:analyze', (_e, p) => rtty.decode(p && p.name, p));
+  ipcMain.handle('rtty:selftest', () => rtty.selftest());
 
   // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
   ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {

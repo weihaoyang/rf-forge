@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('forge', {
   onSdrScan: (fn) => on('sdr:scan', fn),
   onSdrCtcss: (fn) => on('sdr:ctcss', fn),
   onSdrRecord: (fn) => on('sdr:record', fn),
+  onSdrSignal: (fn) => on('sdr:signal', fn),
   onSdrError: (fn) => on('sdr:error', fn),
   onEnvProgress: (fn) => on('env:progress', fn),
   onSelftest: (fn) => on('selftest:progress', fn),

@@ -428,3 +428,67 @@ pre {
 }
 ::-webkit-scrollbar-thumb:hover { background: #c6cbd3; background-clip: content-box; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ---------- communications workbench (SSB / DCS / APRS / RTTY) ---------- */
+.comms-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.inst {
+  border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  background: var(--surface); min-width: 0;
+}
+.ctrl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.ctrl-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--dim); }
+.ctrl-grid input, .ctrl-grid select { width: 100%; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.chip {
+  border: 1px solid var(--line); border-radius: 5px; background: var(--surface-2);
+  padding: 2px 8px; cursor: pointer; font-size: 11px; color: var(--txt-2);
+  font-family: var(--mono); transition: background .12s, border-color .12s;
+}
+.chip:hover { background: var(--accent-bg); border-color: var(--accent-line); color: var(--accent-ink); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.meter-readout { display: flex; align-items: baseline; justify-content: center; gap: 7px; margin-top: -8px; }
+.meter-readout b { font-family: var(--mono); font-size: 28px; font-weight: 600; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.meter-readout span { font-size: 11px; color: var(--dim); }
+.meter-sub { text-align: center; font-family: var(--mono); font-size: 9.5px; color: var(--muted); letter-spacing: .4px; margin-top: 2px; }
+#ssb-meter { display: block; width: 100%; height: 150px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+#ssb-afspec, #ssb-water, #dcs-conf, #aprs-eye, #rtty-tune, #rtty-bits {
+  display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 10px;
+}
+#ssb-afspec { height: 150px; } #ssb-water { height: 130px; margin-top: 6px; }
+#dcs-conf { height: 180px; } #aprs-eye { height: 160px; }
+#rtty-tune { height: 170px; } #rtty-bits { height: 170px; }
+.dcs-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dcs-code, .dcs-ctcss {
+  display: flex; align-items: center; gap: 12px; border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px 16px; background: var(--surface);
+}
+.dcs-code span, .dcs-ctcss span { font-size: 11px; color: var(--dim); letter-spacing: .08em; }
+.dcs-code b, .dcs-ctcss b { font-family: var(--mono); font-size: 32px; font-weight: 600; color: var(--txt); font-variant-numeric: tabular-nums; }
+.dcs-code i, .dcs-ctcss i { margin-left: auto; font-style: normal; }
+.dcs-code.hit { border-color: var(--accent-line); background: var(--accent-bg); }
+.dcs-code.hit b { color: var(--accent-ink); }
+.code-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; margin-top: 4px; }
+.code-cell {
+  border: 1px solid var(--line); border-radius: 4px; background: var(--surface-2);
+  padding: 3px 0; text-align: center; font-family: var(--mono); font-size: 10px;
+  color: var(--dim); cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.code-cell:hover { border-color: var(--accent-line); background: var(--accent-bg); }
+.code-cell.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.table-wrap { overflow-x: auto; max-height: 260px; overflow-y: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+.data-table th {
+  text-align: left; font-size: 10.5px; font-weight: 600; color: var(--dim);
+  padding: 5px 7px; border-bottom: 1px solid var(--line-2); position: sticky; top: 0; background: var(--surface);
+}
+.data-table td { padding: 5px 7px; border-bottom: 1px solid var(--line); font-family: var(--mono); color: var(--txt-2); white-space: nowrap; }
+.data-table tr { cursor: pointer; }
+.data-table tbody tr:hover { background: var(--surface-2); }
+.data-table tbody tr.on { background: var(--accent-bg); }
+.data-table td.info { white-space: normal; min-width: 180px; }
+.rtty-text {
+  background: #fff; border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px 16px; min-height: 120px; max-height: 220px; overflow-y: auto;
+  font-family: var(--mono); font-size: 14px; line-height: 1.7; color: var(--txt);
+  letter-spacing: 1.2px; white-space: pre-wrap; word-break: break-all;
+}

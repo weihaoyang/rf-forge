@@ -12,6 +12,14 @@
 
 ![频谱测量](docs/measure.png)
 
+![SSB 收发信机（S 表 / 音频频谱 / 瀑布）](docs/ssb.png)
+
+![DCS / CTCSS 亚音分析](docs/dcs.png)
+
+![APRS / AX.25 包解码](docs/aprs.png)
+
+![RTTY 电传解码](docs/rtty.png)
+
 ---
 
 ## 为什么做这个
@@ -28,7 +36,7 @@
 
 ## 功能矩阵
 
-### 内置工具（14）
+### 内置工具（18）
 
 | 工具 | 说明 | 关键能力 |
 |---|---|---|
@@ -46,10 +54,14 @@
 | **星座图 / EVM** | 数字信号质量 | QPSK / 16QAM / 64QAM 自动识别 · 星座散点图 · EVM / SNR 估计 · 载波偏移估计 |
 | **频谱测量** | 定量分析 | 信道功率 · 占用带宽 OBW(99%) · 邻道功率比 ACPR · 峰均比 PAPR · PSD 绘图 |
 | **SigMF 格式** | 标准化交换 | SigMF v1.0.0 `.sigmf-meta` / `.sigmf-data` 导出、读取与格式自测 |
+| **SSB 单边带** | USB / LSB 实时解调 | Weaver + BFO + 通带 + DC 阻断 + AGC · S 表指针 · 音频频谱/瀑布 · 6 个业余波段预设 |
+| **DCS / CTCSS** | 亚音分析 | 50 个 CTCSS 音 + 512 个 DCS 码（Golay 23,12 相关匹配）· 64 码速查表 · 置信度分布 |
+| **APRS 包解码** | Bell 202 AFSK | 1200 baud AX.25 UI 帧 · FCS-16 CRC · 呼号/路径/经纬度/符号 · 原始 HEX · 眼图 · 站点表 |
+| **RTTY 电传** | FSK + ITA2 | Mark/Space 双音 Goertzel · 5 位 Baudot · FIGS/LTRS 切换 · 调谐指示 + 比特示波 + 译码文本 |
 
 ### 一键快速功能
 
-`ADS-B 解码` · `FM 录音` · `频谱采集` · `寻呼解码` · `AIS 设备扫描` · `环回自检` · `DroneID 侦测` · `星座图自测` · `频谱测量自测` · `SigMF 格式自测`
+`ADS-B 解码` · `FM 录音` · `频谱采集` · `寻呼解码` · `AIS 设备扫描` · `环回自检` · `DroneID 侦测` · `星座图自测` · `频谱测量自测` · `SigMF 格式自测` · `SSB 自测` · `DCS 自测` · `APRS 自测` · `RTTY 自测`
 
 ### CLI / 开源工具集（自动检测 + 安装引导 + 预设 + 控制台）
 
@@ -83,6 +95,11 @@
 | **星座图自测** | 合成 QPSK（SPS=8） | 识别 **QPSK**，EVM 0%，4 个理想点正确绘制 |
 | **频谱测量自测** | 合成 9 音（-90~+90 kHz） | OBW **198 kHz**（期望 180 kHz），PAPR 3.0 |
 | **SigMF 格式自测** | 导出→回读小 IQ 文件 | 采样率 2.4 MSPS / 频点 433.92 MHz / 256 字节全部一致 |
+| **WAV I/O 自测** | PCM16 写入→回读 | 48 kHz / 4800 帧，样本值一致 |
+| **SSB 自测** | 合成 700 + 1900 Hz USB | 双音正确恢复，能量比 > 5× |
+| **DCS 自测** | 合成 DCS 码 023 | Golay 相关检出 **023**，置信度 **86%** |
+| **APRS 自测** | 合成 AX.25 UI 帧 | FCS-16 有效，呼号 RF4FGE，位置 49.0583 / -72.0292 |
+| **RTTY 自测** | 合成 170 Hz FSK 报文 | 23/23 字符正确：`HELLO WORLD DE RF FORGE` |
 | **IQ 分析** | 生成的扫频文件 | 峰值 157 kHz（50→250 kHz 扫频中点），动态 30.1 dB |
 
 ---
@@ -183,7 +200,7 @@ npx electron . --remote-debugging-port=19333
 
 ## 开发 / 测试
 
-核心算法（测向、4FSK 检测、信号发生器、IQ 分析、星座图 / EVM、频谱测量、SigMF 读写）共 **7 项不依赖硬件**的自动化测试，可直接运行：
+核心算法（测向、4FSK 检测、信号发生器、IQ 分析、星座图 / EVM、频谱测量、SigMF 读写、WAV I/O、SSB、DCS、APRS、RTTY）共 **12 项不依赖硬件**的自动化测试，可直接运行：
 
 ```bash
 node --test tests/*.test.js

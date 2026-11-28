@@ -558,6 +558,256 @@
       </div>
     </div>
 
+    <!-- ============ Tool: SSB transceiver ============ -->
+    <div id="view-ssb" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">SSB 单边带收发信机</div>
+            <div class="hint" style="margin:0">Weaver 解调 + BFO + 通带滤波 + DC 阻断 + 慢速 AGC。实时音频频谱与瀑布、S 表指针、噪声抑制与陷波；合成 700/1900 Hz 双音自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="ssb-selftest" class="btn btn-sm">算法自测</button>
+            <button id="ssb-run" class="btn btn-go2">开始接收</button>
+          </div>
+        </div>
+        <div class="comms-grid">
+          <div class="inst">
+            <div class="tools-section-title">S 表 / 信号强度</div>
+            <canvas id="ssb-meter" height="150"></canvas>
+            <div class="meter-readout"><b id="ssb-db">—</b><span>dBFS</span></div>
+            <div class="meter-sub">S1 · S3 · S5 · S7 · S9 · +20 · +40</div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">收发信机控制</div>
+            <div class="seg" id="ssb-mode-seg">
+              <button data-mode="usb" class="on">USB 上边带</button>
+              <button data-mode="lsb">LSB 下边带</button>
+            </div>
+            <div class="ctrl-grid">
+              <label>中心频率 MHz<input id="ssb-freq" type="number" step="0.001" value="14.200" /></label>
+              <label>采样率 MSPS<select id="ssb-rate"><option value="1.2">1.2</option><option value="2.4" selected>2.4</option><option value="4.8">4.8</option></select></label>
+              <label>RF 增益 dB<input id="ssb-gain" type="number" min="0" max="73" value="45" /></label>
+              <label>音量 %<input id="ssb-vol" type="number" min="0" max="100" value="60" /></label>
+              <label>BFO 偏移 Hz<input id="ssb-bfo" type="number" step="50" value="0" /></label>
+              <label>通带带宽 Hz<input id="ssb-bw" type="number" min="300" max="6000" step="100" value="2800" /></label>
+            </div>
+            <div class="chip-row" style="margin-top:8px">
+              <button class="chip" data-f="14.200">20m 14.200</button>
+              <button class="chip" data-f="7.155">40m 7.155</button>
+              <button class="chip" data-f="3.790">80m 3.790</button>
+              <button class="chip" data-f="21.200">15m 21.200</button>
+              <button class="chip" data-f="28.200">10m 28.200</button>
+              <button class="chip" data-f="18.150">17m 18.150</button>
+            </div>
+            <div class="chip-row" style="margin-top:6px">
+              <label class="chk"><input id="ssb-agc" type="checkbox" checked /> AGC</label>
+              <label class="chk"><input id="ssb-notch" type="checkbox" /> 陷波</label>
+              <label class="chk"><input id="ssb-nb" type="checkbox" /> 噪声抑制</label>
+              <label>陷波频率 Hz<input id="ssb-notchf" type="number" value="1000" style="width:90px" /></label>
+            </div>
+          </div>
+        </div>
+        <div class="tools-section-title">音频频谱（0–6 kHz）</div>
+        <canvas id="ssb-afspec" height="150"></canvas>
+        <canvas id="ssb-water" height="130"></canvas>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解调状态</div>
+            <div class="st-lines"><span>模式 / BFO</span><b id="ssb-st-mode">—</b></div>
+            <div class="st-lines"><span>通带 / 增益</span><b id="ssb-st-bw">—</b></div>
+            <div class="st-lines"><span>音频 RMS</span><b id="ssb-st-rms">—</b></div>
+            <div class="st-lines"><span>峰值电平</span><b id="ssb-st-peak">—</b></div>
+          </div>
+          <div class="st-card"><div class="t-name">接收机</div>
+            <div class="st-lines"><span>频率 / 速率</span><b id="ssb-st-freq">—</b></div>
+            <div class="st-lines"><span>RF 增益</span><b id="ssb-st-gain">—</b></div>
+            <div class="st-lines"><span>AGC / 陷波</span><b id="ssb-st-agc">—</b></div>
+            <div class="st-lines"><span>运行时长</span><b id="ssb-st-time">—</b></div>
+          </div>
+          <div class="st-card"><div class="t-name">自测结果</div>
+            <div class="st-lines"><span>合成音</span><b id="ssb-st-tone">—</b></div>
+            <div class="st-lines"><span>检测结果</span><b id="ssb-st-test">—</b></div>
+            <div class="st-lines"><span>能量比</span><b id="ssb-st-ratio">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="ssb-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">事件日志</div>
+        <pre id="ssb-log" class="runner-out" style="min-height:100px;max-height:160px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: DCS / CTCSS sub-audible ============ -->
+    <div id="view-dcs" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">DCS / CTCSS 亚音分析</div>
+            <div class="hint" style="margin:0">CTCSS 50 个标准音（Goertzel）+ DCS 512 码（Golay 23,12 相关匹配，67.25 Hz / 300 baud 子载波）。解析 WAV 录音，内置合成 DCS 码自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="dcs-selftest" class="btn btn-sm">算法自测</button>
+            <button id="dcs-run" class="btn btn-go2">分析文件</button>
+          </div>
+        </div>
+        <div class="dcs-hero">
+          <div class="dcs-code"><span>DCS</span><b id="dcs-code">—</b><i id="dcs-pill" class="pill pill-dim">未检出</i></div>
+          <div class="dcs-ctcss"><span>CTCSS</span><b id="dcs-tone">—</b><i id="dcs-ratio" class="pill pill-dim">—</i></div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">WAV 录音<select id="dcs-file"></select></label>
+          <label>子载波 Hz<input id="dcs-fc" type="number" value="67.25" step="0.25" /></label>
+          <label>波特率<input id="dcs-baud" type="number" value="300" /></label>
+        </div>
+        <div id="dcs-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst">
+            <div class="tools-section-title">置信度分布</div>
+            <canvas id="dcs-conf" height="180"></canvas>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">常用 DCS 码表（点击查询）</div>
+            <div id="dcs-table" class="code-grid"></div>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">检测结果</div>
+            <div class="st-lines"><span>DCS 码</span><b id="dcs-st-code">—</b></div>
+            <div class="st-lines"><span>相关得分 / 均值</span><b id="dcs-st-score">—</b></div>
+            <div class="st-lines"><span>置信度</span><b id="dcs-st-conf">—</b></div>
+            <div class="st-lines"><span>CTCSS 音 / 比</span><b id="dcs-st-ctcss">—</b></div>
+          </div>
+          <div class="st-card"><div class="t-name">信号信息</div>
+            <div class="st-lines"><span>采样率 / 时长</span><b id="dcs-st-rate">—</b></div>
+            <div class="st-lines"><span>子载波 /  baud</span><b id="dcs-st-sub">—</b></div>
+            <div class="st-lines"><span>文件</span><b id="dcs-st-file">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="dcs-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">检测日志</div>
+        <pre id="dcs-log" class="runner-out" style="min-height:100px;max-height:150px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: APRS / AX.25 ============ -->
+    <div id="view-aprs" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">APRS / AX.25 包解码</div>
+            <div class="hint" style="margin:0">Bell 202 AFSK 1200 baud：Goertzel 音判决 → NRZI → 去填充 → AX.25 UI 帧 → FCS-16 CRC → APRS 位置/符号/注释。合成帧自测验证全链路。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="aprs-selftest" class="btn btn-sm">算法自测</button>
+            <button id="aprs-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">WAV 录音<select id="aprs-file"></select></label>
+          <label>波特率<select id="aprs-baud"><option value="1200" selected>1200</option><option value="9600">9600（实验）</option></select></label>
+        </div>
+        <div id="aprs-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">数据包列表</div>
+            <div class="table-wrap"><table class="data-table" id="aprs-table"><thead><tr><th>时间</th><th>源</th><th>目的</th><th>类型</th><th>符号</th><th>位置 / 信息</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">帧详情 / 原始 HEX</div>
+            <div class="kv"><span>源呼号</span><b id="ap-d-src">—</b></div>
+            <div class="kv"><span>目的 / 路径</span><b id="ap-d-dst">—</b></div>
+            <div class="kv"><span>控制 / PID</span><b id="ap-d-ctrl">—</b></div>
+            <div class="kv"><span>纬度 / 经度</span><b id="ap-d-pos">—</b></div>
+            <div class="kv"><span>符号 / 注释</span><b id="ap-d-sym">—</b></div>
+            <pre id="ap-d-hex" style="max-height:150px">(选择数据包)</pre>
+          </div>
+        </div>
+        <div class="comms-grid" style="margin-top:10px">
+          <div class="inst">
+            <div class="tools-section-title">AFSK 判决质量（眼图）</div>
+            <canvas id="aprs-eye" height="160"></canvas>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">站点列表</div>
+            <div id="aprs-stations" class="scan-alerts"></div>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解码统计</div>
+            <div class="st-lines"><span>帧数 / CRC 有效</span><b id="aprs-st-frames">—</b></div>
+            <div class="st-lines"><span>CRC 失败</span><b id="aprs-st-crcf">—</b></div>
+            <div class="st-lines"><span>比特 / 字节</span><b id="aprs-st-bits">—</b></div>
+            <div class="st-lines"><span>站点数</span><b id="aprs-st-stations">—</b></div>
+          </div>
+          <div class="st-card"><div class="t-name">调制参数</div>
+            <div class="st-lines"><span>Mark / Space</span><b id="aprs-st-tones">1200 / 2200 Hz</b></div>
+            <div class="st-lines"><span>每比特采样</span><b id="aprs-st-spb">—</b></div>
+            <div class="st-lines"><span>采样率 / 时长</span><b id="aprs-st-rate">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="aprs-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解码日志</div>
+        <pre id="aprs-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: RTTY ============ -->
+    <div id="view-rtty" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">RTTY 电传解码</div>
+            <div class="hint" style="margin:0">FSK  demod + ITA2/Baudot 译码：Mark/Space 双频 Goertzel、5 位码、FIGS/LTRS 切换、调谐指示与比特示波。合成 "HELLO WORLD" 自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="rtty-selftest" class="btn btn-sm">算法自测</button>
+            <button id="rtty-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">WAV 录音<select id="rtty-file"></select></label>
+          <label>Mark Hz<input id="rtty-mark" type="number" value="2125" /></label>
+          <label>频移 Hz<input id="rtty-shift" type="number" value="170" /></label>
+          <label>波特率<select id="rtty-baud"><option value="45.45" selected>45.45</option><option value="50">50</option><option value="75">75</option></select></label>
+          <label class="chk"><input id="rtty-invert" type="checkbox" /> 反极性</label>
+        </div>
+        <div class="chip-row" style="margin-top:6px">
+          <button class="chip" data-mark="2125" data-shift="170">标准 170 Hz</button>
+          <button class="chip" data-mark="2125" data-shift="425">宽带 425 Hz</button>
+          <button class="chip" data-mark="1275" data-shift="170">低端 1275/1445</button>
+          <button class="chip" data-mark="2125" data-shift="850">窄带 850 Hz</button>
+        </div>
+        <div id="rtty-note" class="note"></div>
+        <div class="comms-grid">
+          <div class="inst">
+            <div class="tools-section-title">调谐指示（Mark / Space）</div>
+            <canvas id="rtty-tune" height="170"></canvas>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">比特示波</div>
+            <canvas id="rtty-bits" height="170"></canvas>
+          </div>
+        </div>
+        <div class="tools-section-title">译码文本</div>
+        <div id="rtty-text" class="rtty-text">(等待解码…)</div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解调状态</div>
+            <div class="st-lines"><span>Mark / Space</span><b id="rtty-st-tones">—</b></div>
+            <div class="st-lines"><span>波特 / 频移</span><b id="rtty-st-rate">—</b></div>
+            <div class="st-lines"><span>质量指标</span><b id="rtty-st-q">—</b></div>
+            <div class="st-lines"><span>字符集</span><b id="rtty-st-charset">ITA2 / Baudot</b></div>
+          </div>
+          <div class="st-card"><div class="t-name">解码统计</div>
+            <div class="st-lines"><span>字符 / 可识别</span><b id="rtty-st-chars">—</b></div>
+            <div class="st-lines"><span>比特数 / 每比特采样</span><b id="rtty-st-bits">—</b></div>
+            <div class="st-lines"><span>时长</span><b id="rtty-st-dur">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="rtty-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解码日志</div>
+        <pre id="rtty-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -617,5 +867,6 @@
 <script src="df_panel.js"></script>
 <script src="dmr_panel.js"></script>
 <script src="analysis_panel.js"></script>
+<script src="comms_panel.js"></script>
 </body>
 </html>

@@ -13,6 +13,11 @@ const iqanalyze = require('../app/src/backend/iqanalyze');
 const sigmf = require('../app/src/backend/sigmf');
 const constellation = require('../app/src/backend/constellation');
 const measure = require('../app/src/backend/measure');
+const wav = require('../app/src/backend/wav');
+const ssb = require('../app/src/backend/ssb');
+const dcs = require('../app/src/backend/dcs');
+const aprs = require('../app/src/backend/aprs');
+const rtty = require('../app/src/backend/rtty');
 
 test('DF phase interferometry resolves synthetic 35 degrees', () => {
   const r = df.selftest();
@@ -74,4 +79,48 @@ test('spectrum measurements recover OBW of a synthetic multitone', () => {
   assert.ok(r.obwHz > 140000 && r.obwHz < 220000, `obw=${r.obwHz}`);
   assert.ok(r.crestFactorDb > 1, `crest=${r.crestFactorDb}`);
   assert.equal(r.psd.length, 2048);
+});
+
+test('WAV PCM16 write/read roundtrip', () => {
+  const samples = new Float32Array(4800);
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.sin(2 * Math.PI * 440 * i / 48000) * 0.5;
+  const buf = wav.write('_wav_selftest.wav', samples, 48000);
+  const file = path.join(__dirname, '..', 'app', 'cache', '_wav_selftest.wav');
+  try {
+    fs.writeFileSync(file, buf);
+    const r = wav.readFile(file);
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(r.rate, 48000);
+    assert.equal(r.frames, 4800);
+    assert.ok(Math.abs(r.samples[100] - samples[100]) < 0.01);
+  } finally { try { fs.rmSync(file, { force: true }); } catch {} }
+});
+
+test('SSB Weaver demod recovers synthetic 700/1900 Hz tones', () => {
+  const r = ssb.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(Number(r.tone700) > Number(r.other) * 5, JSON.stringify(r));
+  assert.equal(r.samples, 48000);
+});
+
+test('DCS Golay correlation identifies synthesized code 023', () => {
+  const r = dcs.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.dcs.code, '023');
+  assert.ok(r.dcs.confidence > 0.5);
+});
+
+test('APRS AX.25 frame decode recovers callsigns, CRC and position', () => {
+  const r = aprs.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.crcOk, 1);
+  assert.equal(r.got.src, 'RF4FGE');
+  assert.ok(Math.abs(r.got.lat - 49.05833) < 0.001);
+});
+
+test('RTTY ITA2 decode recovers synthetic text', () => {
+  const r = rtty.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.ok(r.text.includes('HELLO WORLD'));
+  assert.equal(r.tune.length, 80);
 });
