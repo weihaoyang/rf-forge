@@ -404,6 +404,65 @@
       </div>
     </div>
 
+    <!-- ============ Tool: direction finding ============ -->
+    <div id="view-df" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">双通道测向</div>
+            <div class="hint" style="margin:0">相位干涉法到达角估计。双通道 IQ 格式：A_I, A_Q, B_I, B_Q（int16）。Pluto 只有 1 路 RX，需双通道 SDR 录音；算法自测可独立验证。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="df-selftest" class="btn btn-sm">算法自测</button>
+            <button id="df-run" class="btn btn-go2">分析文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">双通道 IQ<select id="df-file"></select></label>
+          <label>天线间距 λ/2 倍数<input id="df-spacing" type="number" step="0.1" min="0.1" max="10" value="1" /></label>
+        </div>
+        <div id="df-note" class="note"></div>
+        <div class="st-cards">
+          <div class="st-card">
+            <div class="t-name">到达角估计</div>
+            <div class="st-lines"><span>角度</span><b id="df-angle">—</b></div>
+            <div class="st-lines"><span>相位差</span><b id="df-phase">—</b></div>
+            <div class="st-lines"><span>相干度</span><b id="df-coh">—</b></div>
+            <div class="st-lines"><span>样本 / 帧</span><b id="df-samples">—</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ Tool: DMR / PDT detector ============ -->
+    <div id="view-dmr" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">DMR / PDT 检测</div>
+            <div class="hint" style="margin:0">4FSK 突发检测（12.5 kHz / 9600 baud）。识别信号存在与电平结构；完整语音编解码不在本工具范围内。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="dm-selftest" class="btn btn-sm">算法自测</button>
+            <button id="dm-run" class="btn btn-go2">分析文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">IQ 文件<select id="dm-file"></select></label>
+        </div>
+        <div id="dm-note" class="note"></div>
+        <div class="st-cards">
+          <div class="st-card">
+            <div class="t-name">检测结果</div>
+            <div class="st-lines"><span>4FSK 信号</span><b id="dm-detected">—</b></div>
+            <div class="st-lines"><span>电平</span><b id="dm-levels">—</b></div>
+            <div class="st-lines"><span>电平间距</span><b id="dm-spacing">—</b></div>
+            <div class="st-lines"><span>置信度</span><b id="dm-conf">—</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -460,5 +519,7 @@
 <script src="selftest_panel.js"></script>
 <script src="signal_panel.js"></script>
 <script src="droneid_panel.js"></script>
+<script src="df_panel.js"></script>
+<script src="dmr_panel.js"></script>
 </body>
 </html>

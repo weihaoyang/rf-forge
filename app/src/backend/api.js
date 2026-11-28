@@ -9,6 +9,8 @@ const envMgr = require('./env');
 const selftest = require('./selftest');
 const signalgen = require('./signalgen');
 const iqanalyze = require('./iqanalyze');
+const df = require('./df');
+const dmr = require('./dmr');
 const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
@@ -80,6 +82,16 @@ function register(win) {
   ipcMain.handle('siggen:generate', (_e, p) => signalgen.generate(p || {}));
   ipcMain.handle('iq:list', () => iqanalyze.list());
   ipcMain.handle('iq:analyze', (_e, p) => iqanalyze.analyze(p && p.name));
+
+  // ---- DMR / PDT 4FSK burst detection ----
+  ipcMain.handle('dmr:analyze', (_e, p) => dmr.analyzeFile(p && p.name));
+  ipcMain.handle('dmr:selftest', () => dmr.selftest());
+  ipcMain.handle('dmr:list', () => iqanalyze.list());
+
+  // ---- dual-channel phase-interferometry direction finding ----
+  ipcMain.handle('df:analyze', (_e, p) => df.analyzeFile(p && p.name, p && p.spacing));
+  ipcMain.handle('df:selftest', () => df.selftest());
+  ipcMain.handle('df:list', () => iqanalyze.list());
 
   // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
   ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {
