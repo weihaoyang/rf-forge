@@ -22,6 +22,9 @@ const rtty = require('./rtty');
 const dtmf = require('./dtmf');
 const pulse = require('./pulse');
 const pocsag = require('./pocsag');
+const morse = require('./morse');
+const lora = require('./lora');
+const iqconvert = require('./iqconvert');
 const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
@@ -134,6 +137,14 @@ function register(win) {
   ipcMain.handle('pulse:list', () => iqanalyze.list());
   ipcMain.handle('pocsag:analyze', (_e, p) => pocsag.decode(p && p.name, p));
   ipcMain.handle('pocsag:selftest', () => pocsag.selftest());
+  ipcMain.handle('morse:analyze', (_e, p) => morse.decode(p && p.name, p));
+  ipcMain.handle('morse:selftest', () => morse.selftest());
+  ipcMain.handle('lora:analyze', (_e, p) => lora.analyzeFile(p && p.name, p));
+  ipcMain.handle('lora:selftest', () => lora.selftest());
+  ipcMain.handle('lora:list', () => iqanalyze.list());
+  ipcMain.handle('iqconv:convert', (_e, p) => iqconvert.convertFile(p && p.name, p && p.src, p && p.dst));
+  ipcMain.handle('iqconv:selftest', () => iqconvert.selftest());
+  ipcMain.handle('iqconv:list', () => iqanalyze.list());
 
   // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
   ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {

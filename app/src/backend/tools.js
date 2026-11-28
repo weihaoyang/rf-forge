@@ -37,6 +37,9 @@ const BUILTIN = [
   { id: 'dtmf', name: 'DTMF 按键解码', desc: '8 音双频拨号解码：键盘高亮、电平条、按键时长/间隔统计，含合成拨号串自测', view: 'dtmf' },
   { id: 'pulse', name: '脉冲 / 雷达分析', desc: 'IQ 包络检波 → 脉冲宽度 PW、重复周期 PRI、PRF、占空比，含 15 脉冲合成自测', view: 'pulse' },
   { id: 'pocsag', name: 'POCSAG 寻呼', desc: '512/1200/2400 baud 寻呼解码：同步码字、地址/功能码、消息表，含合成寻呼自测', view: 'pocsag' },
+  { id: 'morse', name: 'Morse 电码', desc: 'CW 摩尔斯电码译码：自动测频、点划/间隔判决、WPM 估计、码表速查，含 SOS 合成自测', view: 'morse' },
+  { id: 'lora', name: 'LoRa CSS 解调', desc: 'LoRa 线性调频扩频：去斜频率估计、前导码/同步/SFD、符号值提取，含 SF7 合成自测', view: 'lora' },
+  { id: 'iqconv', name: 'IQ 格式转换', desc: 'cs16 / cs8 / cf32 / cf64 互转，保留元数据，含无损往返自测', view: 'iqconv' },
 ];
 
 const CLI = [

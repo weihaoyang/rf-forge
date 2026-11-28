@@ -941,6 +941,134 @@
       </div>
     </div>
 
+    <!-- ============ Tool: Morse CW decoder ============ -->
+    <div id="view-morse" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">Morse 电码（CW）</div>
+            <div class="hint" style="margin:0">音频包络 → 点划/间隔判决 → 码表译码。自动测频与 WPM 估计，合成 "SOS" 自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="mo-selftest" class="btn btn-sm">算法自测</button>
+            <button id="mo-run" class="btn btn-go2">解码文件</button>
+          </div>
+        </div>
+        <div class="morse-hero">
+          <div><span>译码文本</span><b id="mo-text">—</b></div>
+          <i id="mo-wpm" class="pill pill-dim">— WPM</i>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">WAV 录音<select id="mo-file"></select></label>
+          <label>音调 Hz（0=自动）<input id="mo-tone" type="number" value="0" /></label>
+          <label>点长 ms（0=自动）<input id="mo-unit" type="number" value="0" /></label>
+        </div>
+        <div id="mo-note" class="note"></div>
+        <div class="tools-section-title">包络 / 门限判决</div>
+        <canvas id="mo-env" height="150"></canvas>
+        <div class="comms-grid" style="margin-top:10px">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">摩尔斯码表（参考）</div>
+            <div id="mo-table" class="code-grid" style="grid-template-columns:repeat(6,1fr)"></div>
+          </div>
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">译码字符</div>
+            <div class="table-wrap" style="max-height:260px"><table class="data-table" id="mo-chars"><thead><tr><th>#</th><th>码</th><th>字符</th></tr></thead><tbody></tbody></table></div>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解调参数</div>
+            <div class="st-lines"><span>音调 / 点长</span><b id="mo-st-tone">—</b></div>
+            <div class="st-lines"><span>速度 / 判决门限</span><b id="mo-st-wpm">—</b></div>
+            <div class="st-lines"><span>标记段 / 总段数</span><b id="mo-st-runs">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="mo-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">译码日志</div>
+        <pre id="mo-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: LoRa CSS demodulator ============ -->
+    <div id="view-lora" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">LoRa CSS 解调</div>
+            <div class="hint" style="margin:0">线性调频扩频：去斜（dechirp）+ FFT 峰值提取符号值，识别前导码/同步/SFD，输出原始数据符号（不含 FEC/白化）。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="lr-selftest" class="btn btn-sm">算法自测</button>
+            <button id="lr-run" class="btn btn-go2">解调文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">IQ 文件<select id="lr-file"></select></label>
+          <label>扩频因子 SF<select id="lr-sf"><option value="7" selected>7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></label>
+          <label>带宽 kHz<select id="lr-bw"><option value="125" selected>125</option><option value="250">250</option><option value="500">500</option></select></label>
+          <label>采样率 MSPS<input id="lr-rate" type="number" value="1" /></label>
+        </div>
+        <div id="lr-note" class="note"></div>
+        <div class="tools-section-title">去斜后频谱（当前符号）</div>
+        <canvas id="lr-spec" height="170"></canvas>
+        <div class="comms-grid" style="margin-top:10px">
+          <div class="inst" style="min-width:0">
+            <div class="tools-section-title">符号序列（前导/同步/SFD/数据）</div>
+            <div id="lr-symbols" class="code-grid" style="grid-template-columns:repeat(12,1fr)"></div>
+          </div>
+          <div class="inst">
+            <div class="tools-section-title">数据符号</div>
+            <div class="kv"><span>十进制</span><b id="lr-data-dec">—</b></div>
+            <div class="kv"><span>十六进制</span><b id="lr-data-hex">—</b></div>
+            <div class="kv"><span>前导码长度</span><b id="lr-pre">—</b></div>
+            <div class="kv"><span>符号时长</span><b id="lr-symus">—</b></div>
+          </div>
+        </div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">解调状态</div>
+            <div class="st-lines"><span>SF / BW / 采样率</span><b id="lr-st-cfg">—</b></div>
+            <div class="st-lines"><span>码片 / 符号采样</span><b id="lr-st-spc">—</b></div>
+            <div class="st-lines"><span>前导 / 数据符号</span><b id="lr-st-count">—</b></div>
+            <div class="st-lines"><span>状态</span><b id="lr-st-state">待机</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">解调日志</div>
+        <pre id="lr-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
+    <!-- ============ Tool: IQ format converter ============ -->
+    <div id="view-iqconv" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">IQ 格式转换</div>
+            <div class="hint" style="margin:0">int16 / int8 / float32 / float64 复数 I/Q 互转，自动保留元数据。用于 GNU Radio、SDRangel、SatDump 等软件间交换录制文件。</div>
+          </div>
+          <button id="ic-selftest" class="btn btn-sm">往返自测</button>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">源文件<select id="ic-file"></select></label>
+          <label>源格式<select id="ic-src"><option value="cs16" selected>cs16 · int16 I/Q</option><option value="cs8">cs8 · int8 I/Q</option><option value="cf32">cf32 · float32 I/Q</option><option value="cf64">cf64 · float64 I/Q</option></select></label>
+          <label>目标格式<select id="ic-dst"><option value="cf32" selected>cf32 · float32 I/Q</option><option value="cs16">cs16 · int16 I/Q</option><option value="cs8">cs8 · int8 I/Q</option><option value="cf64">cf64 · float64 I/Q</option></select></label>
+          <button id="ic-run" class="btn btn-go2">转换</button>
+        </div>
+        <div id="ic-note" class="note"></div>
+        <div class="tools-section-title">格式说明</div>
+        <div class="fmt-grid" id="ic-formats"></div>
+        <div class="st-cards" style="margin-top:10px">
+          <div class="st-card"><div class="t-name">转换结果</div>
+            <div class="st-lines"><span>输出文件</span><b id="ic-st-file">—</b></div>
+            <div class="st-lines"><span>复样本数</span><b id="ic-st-count">—</b></div>
+            <div class="st-lines"><span>大小 / 倍率</span><b id="ic-st-size">—</b></div>
+            <div class="st-lines"><span>往返自测误差</span><b id="ic-st-err">—</b></div>
+          </div>
+        </div>
+        <div class="tools-section-title">转换日志</div>
+        <pre id="ic-log" class="runner-out" style="min-height:90px;max-height:140px"></pre>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -1002,5 +1130,6 @@
 <script src="analysis_panel.js"></script>
 <script src="comms_panel.js"></script>
 <script src="commex_panel.js"></script>
+<script src="commex2_panel.js"></script>
 </body>
 </html>

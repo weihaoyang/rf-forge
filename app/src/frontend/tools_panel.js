@@ -32,6 +32,9 @@
     { name: 'DTMF 自测', icon: '☎', builtin: 'dtmf', run: 'dtmf-selftest' },
     { name: '脉冲自测', icon: '⌁', builtin: 'pulse', run: 'pulse-selftest' },
     { name: '寻呼自测', icon: '✆', builtin: 'pocsag', run: 'ps-selftest' },
+    { name: 'Morse 自测', icon: '·', builtin: 'morse', run: 'mo-selftest' },
+    { name: 'LoRa 自测', icon: '≋', builtin: 'lora', run: 'lr-selftest' },
+    { name: 'IQ 转换自测', icon: '⇄', builtin: 'iqconv', run: 'ic-selftest' },
   ];
 
   function renderQuick() {

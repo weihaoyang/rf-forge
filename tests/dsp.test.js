@@ -21,6 +21,9 @@ const rtty = require('../app/src/backend/rtty');
 const dtmf = require('../app/src/backend/dtmf');
 const pulse = require('../app/src/backend/pulse');
 const pocsag = require('../app/src/backend/pocsag');
+const morse = require('../app/src/backend/morse');
+const lora = require('../app/src/backend/lora');
+const iqconvert = require('../app/src/backend/iqconvert');
 
 test('DF phase interferometry resolves synthetic 35 degrees', () => {
   const r = df.selftest();
@@ -151,4 +154,26 @@ test('POCSAG decoder recovers synthetic pager address and message', () => {
   assert.equal(r.sync, true);
   assert.equal(r.messages[0].address, '123456');
   assert.equal(r.messages[0].text, 'RFFORGEALPHA');
+});
+
+test('Morse decoder recovers synthetic SOS at 15 WPM', () => {
+  const r = morse.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.text, 'SOS');
+  assert.equal(r.wpm, 15);
+  assert.equal(r.chars.length, 3);
+});
+
+test('LoRa CSS demod recovers six synthetic data symbols', () => {
+  const r = lora.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(r.data, [12, 34, 56, 78, 90, 123]);
+  assert.equal(r.preamble, 8);
+});
+
+test('IQ format converter roundtrip is lossless', () => {
+  const r = iqconvert.selftest();
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.maxErr, 0);
+  assert.equal(r.samples, 100);
 });
