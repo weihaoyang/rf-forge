@@ -1,0 +1,61 @@
+THIRD-PARTY NOTICES — RF Forge
+================================
+
+This project bundles or invokes third-party open-source software. Each component
+remains under its own license. When redistributing, comply with each license
+below (including source-offer obligations where applicable).
+
+1. GNU Radio (via radioconda runtime, downloaded at install time)
+   License: GPL-3.0-or-later
+   Source: https://github.com/gnuradio/gnuradio
+   Note: invoked as an independent process only; no static linking.
+
+2. radioconda installer
+   License: BSD-3-Clause (conda-forge tooling); bundled packages carry their own licenses.
+   Source: https://github.com/radioconda/radioconda-installer
+
+3. SatDump (portable Windows build, downloaded at install time)
+   License: GPL-3.0
+   Source: https://github.com/SatDump/SatDump
+
+4. AIS-catcher (portable Windows build, downloaded at install time)
+   License: GPL-3.0
+   Source: https://github.com/jvde-github/AIS-catcher
+
+5. multimon-ng (portable Windows build, downloaded at install time)
+   License: GPL-2.0-or-later (upstream multimon lineage)
+   Source: https://github.com/EliasOenal/multimon-ng
+
+6. droneid-native (bundled Windows DLLs under app/vendor/droneid/)
+   License: AGPL-3.0
+   Source: https://github.com/Skeletoskull/droneid-native
+   Note: distributed as-is with its LICENSE and SHA256SUMS. Because this
+   project itself is AGPL-3.0, redistribution requirements are consistent.
+
+7. libiio / libusb / ADI firmware sources (local build tools under tools/, NOT redistributed)
+   libiio: LGPL-2.1-or-later — https://github.com/analogdevicesinc/libiio
+   libusb: LGPL-2.1-or-later — https://github.com/libusb/libusb
+   Pluto firmware: ADI / GPL components — https://github.com/analogdevicesinc/plutosdr-fw
+
+8. gps-sdr-sim / plutoplayer
+   License: GPL (upstream project)
+   Source: https://github.com/opensdr/gps-sdr-sim
+   Note: locally built/used; check upstream for exact version terms.
+
+9. Leaflet (bundled under app/src/frontend/vendor/leaflet/)
+   License: BSD-2-Clause
+   Source: https://leafletjs.com
+
+10. Electron / Node.js / serialport / npm dependencies (app/node_modules)
+    Licenses: MIT / Apache-2.0 / ISC depending on package.
+    Refer to each package's LICENSE file in node_modules.
+
+11. NOAA CORS RINEX-2 navigation ephemerides (downloaded at runtime)
+    Source: NOAA / NGS CORS — public domain U.S. government data.
+
+12. Python + conda-forge scientific stack (numpy, scipy, pybind11, etc.)
+    Licenses: PSF License / BSD / MIT respectively. Installed per-user at runtime.
+
+---
+
+The RF Forge source code itself is licensed under AGPL-3.0 (see LICENSE).
