@@ -20,8 +20,11 @@
     { name: '频谱采集', icon: '▥', tool: 'gnuradio', preset: 'Pluto 频谱探测' },
     { name: '寻呼解码', icon: '✉', tool: 'multimon', preset: 'POCSAG 寻呼解码' },
     { name: 'AIS 设备扫描', icon: '⚓', tool: 'aiscatcher', preset: '列出 SDR 设备' },
-    { name: '环回自检', icon: '⟳', builtin: 'selftest' },
-    { name: 'DroneID 侦测', icon: '◆', builtin: 'droneid' },
+    { name: '环回自检', icon: '⟳', builtin: 'selftest', run: 'st-run' },
+    { name: 'DroneID 侦测', icon: '◆', builtin: 'droneid', run: 'di-run' },
+    { name: '星座图自测', icon: '◇', builtin: 'constellation', run: 'cs-selftest' },
+    { name: '频谱测量自测', icon: '▤', builtin: 'measure', run: 'ms-selftest' },
+    { name: 'SigMF 格式自测', icon: '▧', builtin: 'sigmf', run: 'sf-selftest' },
   ];
 
   function renderQuick() {
@@ -33,9 +36,9 @@
       b.appendChild(el('i', '', q.icon));
       b.appendChild(document.createTextNode(q.name));
       b.onclick = () => {
-        if (q.builtin === 'selftest' || q.builtin === 'droneid') {
+        if (q.builtin) {
           Shell.switchView(q.builtin);
-          const r = $(q.builtin === 'selftest' ? 'st-run' : 'di-run');
+          const r = q.run ? $(q.run) : null;
           if (r) setTimeout(() => r.click(), 150);
         } else {
           window.dispatchEvent(new CustomEvent('tool:quick', { detail: q }));

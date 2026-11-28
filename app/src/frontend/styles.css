@@ -228,6 +228,9 @@ input:focus, select:focus {
 }
 .sdr-meta { font-family: var(--mono); font-size: 11px; color: var(--dim); }
 #scan-chart { display: block; width: 100%; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+#cs-plot, #ms-plot { display: block; width: 100%; margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+#cs-plot { height: 340px; }
+#ms-plot { height: 260px; }
 .scan-alerts { display: flex; flex-direction: column; gap: 6px; }
 .scan-alerts .al {
   display: flex; justify-content: space-between; gap: 10px;

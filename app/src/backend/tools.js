@@ -27,6 +27,9 @@ const BUILTIN = [
   { id: 'droneid', name: 'DroneID 侦测', desc: 'DJI OcuSync 2.0 DroneID：序列号、无人机/飞手位置解码（原生 C 库，需 ≥25 MSPS 采集）', view: 'droneid' },
   { id: 'df', name: '双通道测向', desc: '相位干涉法 AoA 测向：双通道 IQ → 到达角 + 相干度；内置自测（需双通道 SDR 录音）', view: 'df' },
   { id: 'dmr', name: 'DMR/PDT 检测', desc: '4FSK 突发检测：识别 DMR/PDT 数字对讲信号（12.5 kHz / 9600 baud），含算法自测', view: 'dmr' },
+  { id: 'constellation', name: '星座图 / EVM', desc: '数字信号分析：QPSK / 16QAM / 64QAM 自动识别、星座散点图、EVM 与信噪比估计', view: 'constellation' },
+  { id: 'measure', name: '频谱测量', desc: '频谱仪式测量：信道功率、占用带宽 OBW(99%)、邻道功率比 ACPR、峰均比 PAPR', view: 'measure' },
+  { id: 'sigmf', name: 'SigMF 格式', desc: 'SigMF v1.0.0 标准 IQ 元数据读写：把录制文件导出为 .sigmf-meta/.sigmf-data 并校验', view: 'sigmf' },
 ];
 
 const CLI = [

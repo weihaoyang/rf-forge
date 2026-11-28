@@ -463,6 +463,101 @@
       </div>
     </div>
 
+    <!-- ============ Tool: constellation / EVM ============ -->
+    <div id="view-constellation" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">星座图 / EVM</div>
+            <div class="hint" style="margin:0">数字调制分析：QPSK / 16QAM / 64QAM 自动识别，按最小 EVM 分类。SPS = 每符号采样数；载波偏移可自动估计（四次方环）。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="cs-selftest" class="btn btn-sm">算法自测</button>
+            <button id="cs-run" class="btn btn-go2">分析文件</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">IQ 文件<select id="cs-file"></select></label>
+          <label>每符号采样 SPS<input id="cs-sps" type="number" min="2" max="64" value="8" /></label>
+          <label>载波偏移 kHz<input id="cs-offset" type="number" step="1" value="0" /></label>
+          <label style="display:flex;align-items:center;gap:5px"><input id="cs-auto" type="checkbox" checked /> 自动估计偏移</label>
+        </div>
+        <div id="cs-note" class="note"></div>
+        <div class="st-cards">
+          <div class="st-card">
+            <div class="t-name">调制识别 / 信号质量</div>
+            <div class="st-lines"><span>调制方式</span><b id="cs-mod">—</b></div>
+            <div class="st-lines"><span>EVM</span><b id="cs-evm">—</b></div>
+            <div class="st-lines"><span>估计 SNR</span><b id="cs-snr">—</b></div>
+            <div class="st-lines"><span>符号数 / 偏移</span><b id="cs-sym">—</b></div>
+          </div>
+        </div>
+        <canvas id="cs-plot" height="340"></canvas>
+      </div>
+    </div>
+
+    <!-- ============ Tool: spectrum measurements ============ -->
+    <div id="view-measure" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">频谱测量</div>
+            <div class="hint" style="margin:0">频谱仪式定量测量：信道功率、占用带宽（99% 功率）、邻道功率比、峰均比。对录制 IQ 离线分析，不占用 SDR。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="ms-selftest" class="btn btn-sm">算法自测</button>
+            <button id="ms-run" class="btn btn-go2">测量</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">IQ 文件<select id="ms-file"></select></label>
+          <label>信道带宽 kHz<input id="ms-bw" type="number" min="1" value="130" /></label>
+        </div>
+        <div id="ms-note" class="note"></div>
+        <div class="st-cards">
+          <div class="st-card">
+            <div class="t-name">功率 / 带宽</div>
+            <div class="st-lines"><span>信道功率</span><b id="ms-ch">—</b></div>
+            <div class="st-lines"><span>总功率</span><b id="ms-total">—</b></div>
+            <div class="st-lines"><span>占用带宽 OBW</span><b id="ms-obw">—</b></div>
+            <div class="st-lines"><span>OBW 范围</span><b id="ms-range">—</b></div>
+          </div>
+          <div class="st-card">
+            <div class="t-name">线性 / 邻道</div>
+            <div class="st-lines"><span>邻道功率比 ACPR</span><b id="ms-acpr">—</b></div>
+            <div class="st-lines"><span>峰均比 PAPR</span><b id="ms-crest">—</b></div>
+            <div class="st-lines"><span>峰值 / RMS</span><b id="ms-peak">—</b></div>
+            <div class="st-lines"><span>FFT / 平均帧</span><b id="ms-fft">—</b></div>
+          </div>
+        </div>
+        <canvas id="ms-plot" height="260"></canvas>
+      </div>
+    </div>
+
+    <!-- ============ Tool: SigMF format ============ -->
+    <div id="view-sigmf" class="view hidden">
+      <div class="sdr-page">
+        <div class="tools-head">
+          <div>
+            <div class="tools-title">SigMF 格式</div>
+            <div class="hint" style="margin:0">SigMF v1.0.0 标准：把录制/生成的 IQ 导出为 <code>.sigmf-meta</code> + <code>.sigmf-data</code>，便于与其他 SDR 软件交换。内置格式自测。</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="sf-selftest" class="btn btn-sm">格式自测</button>
+            <button id="sf-refresh" class="btn btn-sm">刷新列表</button>
+          </div>
+        </div>
+        <div class="sdr-toolbar">
+          <label class="grow">录制 IQ<select id="sf-src"></select></label>
+          <button id="sf-export" class="btn btn-go2">导出 SigMF</button>
+        </div>
+        <div id="sf-note" class="note"></div>
+        <div class="tools-section-title">已导出 SigMF 文件</div>
+        <div id="sf-list" class="scan-alerts"></div>
+        <pre id="sf-json" class="runner-out" style="min-height:180px;margin-top:10px"></pre>
+      </div>
+    </div>
+
     <!-- ============ Tool: spectrum / waterfall ============ -->
     <div id="view-spec" class="view hidden">
       <div class="sdr-page">
@@ -521,5 +616,6 @@
 <script src="droneid_panel.js"></script>
 <script src="df_panel.js"></script>
 <script src="dmr_panel.js"></script>
+<script src="analysis_panel.js"></script>
 </body>
 </html>

@@ -11,6 +11,9 @@ const signalgen = require('./signalgen');
 const iqanalyze = require('./iqanalyze');
 const df = require('./df');
 const dmr = require('./dmr');
+const sigmf = require('./sigmf');
+const constellation = require('./constellation');
+const measure = require('./measure');
 const { spawn } = require('child_process');
 const ephemeris = require('./ephemeris');
 const geodesy = require('./geodesy');
@@ -92,6 +95,18 @@ function register(win) {
   ipcMain.handle('df:analyze', (_e, p) => df.analyzeFile(p && p.name, p && p.spacing));
   ipcMain.handle('df:selftest', () => df.selftest());
   ipcMain.handle('df:list', () => iqanalyze.list());
+
+  // ---- SigMF standard I/O + digital constellation / spectrum measurements ----
+  ipcMain.handle('sigmf:list', () => sigmf.list());
+  ipcMain.handle('sigmf:export', (_e, p) => sigmf.exportIQ(p && p.name));
+  ipcMain.handle('sigmf:read', (_e, p) => sigmf.readMeta(p && p.name));
+  ipcMain.handle('sigmf:selftest', () => sigmf.selftest());
+  ipcMain.handle('constellation:analyze', (_e, p) => constellation.analyzeFile(p && p.name, p));
+  ipcMain.handle('constellation:selftest', () => constellation.selftest());
+  ipcMain.handle('constellation:list', () => iqanalyze.list());
+  ipcMain.handle('measure:analyze', (_e, p) => measure.analyzeFile(p && p.name, p));
+  ipcMain.handle('measure:selftest', () => measure.selftest());
+  ipcMain.handle('measure:list', () => iqanalyze.list());
 
   // ---- DJI DroneID detection (native C bridge, ≥25 MSPS capture) ----
   ipcMain.handle('droneid:run', (_e, p) => new Promise((resolve) => {
